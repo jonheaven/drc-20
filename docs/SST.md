@@ -86,11 +86,13 @@ vout[k+1] the RECIPIENT (P2PKH or P2SH)
 vout[…]  change, etc.
 ```
 
-**Data.** ASCII JSON, at most 80 bytes, **exactly** the keys `p`, `op`, `tick`, `amt` (any order), all strings, `p` = `"d20"`, `op` = `"send"`. Anything else is not a send. The marker is **not** `drc-20`: Universal DRC-20 already uses `p:"drc-20"` inside `OP_RETURN` as a separate ledger, and sharing the marker would let one parser read the other's messages (vector `S-004`).
+**Data.** ASCII JSON, at most 80 bytes, **exactly** the keys `p`, `op`, `tick`, `amt` (any order), all strings, `p` = `"d20"`, `op` = `"send"`. Anything else is not a send. The marker is `d20` **for now, and that is a placeholder, not a decision** (see [§9](#9-open-questions), question 1). The original reason was to avoid `p:"drc-20"` inside an `OP_RETURN`, which is the marker of the archived Universal DRC-20 experiment; the stack's own spec marks that experiment superseded by ÐogeTreats and never adopted, so the collision risk is smaller than first written. Vector `S-004` pins the current choice.
+
+**This is ÐogeTreats' `t` operation applied to DRC-20 balances.** The pairing rule, the sender rule and the one-transaction shape are the same. The difference is whose ledger moves: a Treats transfer moves `p:"dt"` balances, a DRC-20 `send` would move the balances DRC-20 indexers already hold. See [treats/docs/COMPARISON-DRC20.md](https://github.com/jonheaven/treats/blob/main/docs/COMPARISON-DRC20.md).
 
 **Sender.** The address of the output spent by `vin[0]`. It counts only if that input is P2PKH and its signature ends in `0x01` (`SIGHASH_ALL`, not `NONE`, `SINGLE` or `ANYONECANPAY`). A legacy signature with `SIGHASH_ALL` covers every output, **including the `OP_RETURN`**, so the sender has authorised exactly this amount to exactly this recipient. (This is the property the inscription route lacks.)
 
-**Recipient.** The first output **after** the `OP_RETURN` that is not itself an `OP_RETURN` and has an address (P2PKH or P2SH). If none, the send is invalid. The same positional rule as ÐogeTreats and Universal DRC-20, so wallets build all three the same way.
+**Recipient.** The first output **after** the `OP_RETURN` that is not itself an `OP_RETURN` and has an address (P2PKH or P2SH). If none, the send is invalid. The same positional rule as ÐogeTreats, so wallets build both the same way. ÐogeTreats also requires that output to carry at least 0.01 DOGE; a send should too (open question 8).
 
 **One per transaction.** If the transaction has more than one `OP_RETURN` output, no send applies.
 
@@ -134,7 +136,7 @@ Note on cost asymmetry: the attacker pays for a commit and a reveal; the victim 
 1. **Capability and digest in the API.** Every indexer reports `ledger: "drc20/1+send"` and the digest at a height. A wallet or market refuses to credit DRC-20 deposits from an indexer that does not report support after `H_send`.
 2. **Published checkpoints.** The reference indexer publishes the digest every 10,000 blocks. Two indexers prove agreement by comparing one hash. dogex already computes this chained SHA-256 for its lanes.
 3. **Few indexers, one reference.** DRC-20 on Dogecoin has a handful of indexers: wonky-dogeord, dogex, and whatever runs behind the sources wallets query today (thedoginalsexplorer, Doggy Market, Spooky, Open Doginals). That is a smaller set than Bitcoin's exchanges, wallets and indexer teams, so coordination is closer to an email thread than a negotiation. The incentive to double-spend across ledgers is also smaller because balances are smaller. Neither point is a guarantee.
-4. **Today's wallets pick one indexer per ticker.** `wow` takes MyDoge's DRC-20 balance, then fills tickers MyDoge missed from Spooky and Open Doginals, and never compares them. That is the same exposure Bitcoin is worried about, already present without SST. A wallet that compares two sources and shows a warning on mismatch is a prerequisite for any of this.
+4. **Wallets used to pick one indexer per ticker.** `wow` took MyDoge's DRC-20 balance and filled tickers it missed from Spooky and Open Doginals, never comparing them. MyDoge now answers empty for addresses that hold tokens. `wow` now reads the Doginals Explorer first, and before a send it asks every source and spends at most the lowest "available" figure, refusing with a message when they disagree. Other wallets should do the same; it is a prerequisite for any of this.
 
 **What the chain parameters do change.**
 
@@ -153,13 +155,15 @@ Note on cost asymmetry: the attacker pays for a commit and a reveal; the victim 
 
 ## 9. Open questions
 
-1. Marker: `d20` is a placeholder. Alternatives are a binary prefix (shorter, not human-readable), or a field on the existing marker if Universal DRC-20 is formally retired.
+1. Marker: `d20` is a placeholder. The choice is between (a) `{"p":"drc-20","op":"send",…}`, which says plainly that it is the DRC-20 ledger and reads like Treats in the same way a Treats transfer does, at the cost of reusing a marker the archived Universal DRC-20 experiment used (its ops were `deploy`/`mint`/`transfer`, so `send` does not clash, but ÐogeTreats' spec says to ignore `drc-20` in `OP_RETURN`, so that wording would need a carve-out); (b) a new marker such as `d20`; (c) a binary prefix, shorter and not human-readable.
 2. Should the recipient be positional (as above) or an output index in the data? Positional matches the rest of the stack.
 3. Should multi-output batch sends exist? 80 bytes allows one. A binary encoding or a larger `-datacarriersize` would allow more; there is a community proposal (Dogecoin discussion #3829) to raise the relay limit, referenced in `dogenals/spec/protocols/universal-drc20/limitations.md`. Not needed for v1 of `send`.
 4. P2SH senders (multisig): excluded in v1 because the signature hash type is not cheaply checkable.
 5. Phase 2 lock rule: opt-in lock-out or authorised locks.
 6. The `H_send` and `H_lock` heights, the checkpoint interval, and who publishes the reference digest.
 7. Whether Treats (`p:"dt"`) already covers the "one-step" need, so that DRC-20 `send` is only worth doing to rescue existing balances. See [README.md](../README.md#should-drc-20-be-revived).
+8. Dust floor: ÐogeTreats pairs only an output of at least 0.01 DOGE (Dogecoin Core charges an extra 0.01 DOGE of fee for an output under that anyway). A send should probably require the same.
+9. Sender resolution must come from the spent output's script (or a verified signature), never from data pushed in the scriptSig. A scriptSig can carry anyone's public key without their signature. Option C as written already requires a P2PKH spend with a `SIGHASH_ALL` signature; indexers must implement it that way.
 
 ## 10. Sources
 
