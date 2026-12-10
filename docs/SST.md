@@ -159,7 +159,7 @@ Note on cost asymmetry: the attacker pays for a commit and a reveal; the victim 
 
 1. Marker: `drc-20` + `op:"send"` is the recommendation (see §5). Alternatives: a new marker such as `d20` (no carve-out needed in the Treats spec, but it reads as a different ledger), or a binary prefix (shorter, not human-readable).
 2. Should the recipient be positional (as above) or an output index in the data? Positional matches the rest of the stack.
-3. Should multi-output batch sends exist? 80 bytes allows one. A binary encoding or a larger `-datacarriersize` would allow more; there is a community proposal (Dogecoin discussion #3829) to raise the relay limit, referenced in `dogenals/spec/protocols/universal-drc20/limitations.md`. Not needed for v1 of `send`.
+3. Should multi-output batch sends exist? 80 bytes allows one. A binary encoding or a larger `-datacarriersize` would allow more; there is a community proposal (Dogecoin discussion #3829) to raise the relay limit, noted in the archived Universal DRC-20 limitations notes. Not needed for v1 of `send`.
 4. P2SH senders (multisig): excluded in v1 because the signature hash type is not cheaply checkable.
 5. Phase 2 lock rule: opt-in lock-out or authorised locks.
 6. The `H_send` and `H_lock` heights, the checkpoint interval, and who publishes the reference digest.

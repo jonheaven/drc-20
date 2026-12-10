@@ -6,7 +6,7 @@ DRC-20 is only as real as the agreement between the indexers that compute it. Th
 
 Taken from code in this stack on 10 Dec 2026, not from third-party indexers (their rules are not published, which is the point of this repository).
 
-| Rule | **This spec** (wonky-dogeord, dogex `drc20_v1.rs`) | dogex tip path `updater/drc20.rs` (kabosu model, off at tip) | `dogenals/spec` vectors and `wow` validator |
+| Rule | **This spec** (wonky-dogeord, dogex `drc20_v1.rs`) | dogex tip path `updater/drc20.rs` (kabosu model, off at tip) | the stack's earlier protocol-doc vectors and the `wow` validator |
 | --- | --- | --- | --- |
 | Tick length | exactly 4 UTF-8 bytes | 1 to 4 bytes | 1 to 4 characters (`DC-003` calls `X` valid) |
 | `p` match | exactly `drc-20` | case-insensitive | not specified |
@@ -75,4 +75,4 @@ A change that makes old indexers **ignore** (a new op) is much safer than one th
 | `wow` wallet | Reads balances from third parties. Two-step send. Validator is looser than the ledger. |
 | `doginals.lol` | Two-step send modal. |
 | `command.dog` | `/v1/drc20/*` builds `OP_RETURN` messages for the Universal DRC-20 encoding, which is a different ledger. |
-| `dogenals/spec` docs | Call classic DRC-20 deprecated and say there is "no clean fix" for the two-step. [docs/SST.md](SST.md) argues that is no longer true. Not edited by this repository. |
+| The stack's earlier protocol docs | Call classic DRC-20 deprecated and say there is "no clean fix" for the two-step. [docs/SST.md](SST.md) argues that is no longer true. Not edited by this repository. |
