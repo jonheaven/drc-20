@@ -8,7 +8,7 @@
 ## Vector format
 
 - `parse[]`: `{ id, contentType, body | bodyHex, expect }`. `expect` is the parsed operation or `null`.
-- `sendParse[]`: `{ id, data, expect }` for the DRAFT `d20` send data.
+- `sendParse[]`: `{ id, data, expect }` for the send data (`{"p":"drc-20","op":"send",…}`).
 - `scenarios[].steps[]`:
   - `new`: a new inscription lands in an output of its reveal. `body` goes through the parser; `op` skips it. `to` is the holder. Expected `ok`, `err`, `live`.
   - `move`: the first move of a transfer inscription. `to: null` means the sat went to the fee.

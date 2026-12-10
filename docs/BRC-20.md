@@ -51,4 +51,4 @@ See [SST.md §2](SST.md#2-what-bitcoin-proposed-and-why-it-cannot-be-copied) for
 ## 4. Single-step transfer, one line each
 
 - **Bitcoin**: signed key in the reveal script is the source; the inscription's holder is the recipient; legacy transfers are disabled for the key afterwards. Live on Fractal; being debated for Bitcoin mainnet.
-- **Dogecoin (this repository, draft)**: a `d20` `send` in an `OP_RETURN`, authorised by an ordinary `SIGHASH_ALL` input signature. Additive, ignorable by old indexers. See [SST.md](SST.md).
+- **Dogecoin (this repository, draft)**: a `send` in an `OP_RETURN` (`{"p":"drc-20","op":"send",…}`), authorised by an ordinary `SIGHASH_ALL` input signature. Additive, ignorable by old indexers. See [SST.md](SST.md).

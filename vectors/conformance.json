@@ -20,12 +20,12 @@
     { "id": "P-016", "description": "minimal deploy", "contentType": "text/plain", "body": "{\"p\":\"drc-20\",\"op\":\"deploy\",\"tick\":\"dogi\",\"max\":\"21000000\"}", "expect": { "op": "deploy", "tick": "dogi", "max": "21000000" } }
   ],
   "sendParse": [
-    { "id": "S-001", "description": "canonical send", "data": "{\"p\":\"d20\",\"op\":\"send\",\"tick\":\"dogi\",\"amt\":\"100\"}", "expect": { "tick": "dogi", "amt": "100" } },
-    { "id": "S-002", "description": "key order does not matter", "data": "{\"op\":\"send\",\"p\":\"d20\",\"amt\":\"100\",\"tick\":\"dogi\"}", "expect": { "tick": "dogi", "amt": "100" } },
-    { "id": "S-003", "description": "extra key", "data": "{\"p\":\"d20\",\"op\":\"send\",\"tick\":\"dogi\",\"amt\":\"1\",\"to\":\"D\"}", "expect": null },
-    { "id": "S-004", "description": "the drc-20 marker is never a send (Universal DRC-20 collision guard)", "data": "{\"p\":\"drc-20\",\"op\":\"send\",\"tick\":\"dogi\",\"amt\":\"100\"}", "expect": null },
-    { "id": "S-005", "description": "over 80 bytes", "data": "{\"p\":\"d20\",\"op\":\"send\",\"tick\":\"dogi\",\"amt\":\"1000000000000000000000000000000000000000\"}", "expect": null },
-    { "id": "S-006", "description": "amt must be a string", "data": "{\"p\":\"d20\",\"op\":\"send\",\"tick\":\"dogi\",\"amt\":100}", "expect": null }
+    { "id": "S-001", "description": "canonical send", "data": "{\"p\":\"drc-20\",\"op\":\"send\",\"tick\":\"dogi\",\"amt\":\"100\"}", "expect": { "tick": "dogi", "amt": "100" } },
+    { "id": "S-002", "description": "key order does not matter", "data": "{\"op\":\"send\",\"p\":\"drc-20\",\"amt\":\"100\",\"tick\":\"dogi\"}", "expect": { "tick": "dogi", "amt": "100" } },
+    { "id": "S-003", "description": "extra key", "data": "{\"p\":\"drc-20\",\"op\":\"send\",\"tick\":\"dogi\",\"amt\":\"1\",\"to\":\"D\"}", "expect": null },
+    { "id": "S-004", "description": "the old draft marker d20 is not a send", "data": "{\"p\":\"d20\",\"op\":\"send\",\"tick\":\"dogi\",\"amt\":\"100\"}", "expect": null },
+    { "id": "S-005", "description": "over 80 bytes", "data": "{\"p\":\"drc-20\",\"op\":\"send\",\"tick\":\"dogi\",\"amt\":\"1000000000000000000000000000000000000000\"}", "expect": null },
+    { "id": "S-006", "description": "amt must be a string", "data": "{\"p\":\"drc-20\",\"op\":\"send\",\"tick\":\"dogi\",\"amt\":100}", "expect": null }
   ],
   "scenarios": [
     {

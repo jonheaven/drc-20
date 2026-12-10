@@ -2,7 +2,7 @@
 
 **This repository is the specification DRC-20 never had.** DRC-20 (`p: "drc-20"`) is Dogecoin's port of BRC-20: JSON inscriptions that deploy, mint and transfer fungible tokens, with balances computed by an indexer. It has run on mainnet since block 4,609,720. Nobody wrote the rules down, wallets and indexers copied each other, and the copies drifted.
 
-Status: **Draft 0.1.** `spec.md` describes the ledger that exists. `docs/SST.md` is a **proposal** to fix the two-step transfer. The reference code and vectors pass (`npm test`); no production indexer has adopted the proposal.
+Status: **Draft 0.1.** `spec.md` describes the ledger that exists. `docs/SST.md` is a **proposal** to fix the two-step transfer, and [docs/PROPOSAL.md](docs/PROPOSAL.md) is the short version for indexer operators. The reference code and vectors pass (`npm test`); no production indexer has adopted the proposal.
 
 ---
 
@@ -14,6 +14,8 @@ Status: **Draft 0.1.** `spec.md` describes the ledger that exists. `docs/SST.md`
 | Building or fixing an indexer | [spec.md](spec.md), [CONFORMANCE.md](CONFORMANCE.md), [docs/INDEXER-AGREEMENT.md](docs/INDEXER-AGREEMENT.md), `reference/`, `vectors/` |
 | Building a wallet | [docs/WALLETS.md](docs/WALLETS.md) |
 | Asking "why is sending DRC-20 so painful, and can it be fixed?" | [docs/SST.md](docs/SST.md) |
+| An indexer or marketplace operator deciding whether to apply the one-step `send` | [docs/PROPOSAL.md](docs/PROPOSAL.md) |
+| Posting about it | [docs/ANNOUNCE.md](docs/ANNOUNCE.md) |
 | Coming from BRC-20 | [docs/BRC-20.md](docs/BRC-20.md) |
 
 ## The problem in one paragraph

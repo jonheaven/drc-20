@@ -350,7 +350,7 @@ export function applyTransfer(kv, ctx, id, from, to) {
 // DRAFT extension: single-step send (docs/SST.md). Not part of DRC-20 v1.
 // ---------------------------------------------------------------------------
 
-export const SEND_MARKER = 'd20';
+export const SEND_MARKER = 'drc-20'; // the ledger's own marker; the op name `send` is what makes it a send
 export const MAX_OP_RETURN_DATA = 80;
 
 /**

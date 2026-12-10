@@ -46,7 +46,7 @@ So the Bitcoin idea splits into two on Dogecoin: **the inscription version needs
 
 ## 3. Options
 
-| | **A. Wallet bundling** | **B. Inscription SST** (Bitcoin parity) | **C. `d20` send** (OP_RETURN) |
+| | **A. Wallet bundling** | **B. Inscription SST** (Bitcoin parity) | **C. `send`** (OP_RETURN) |
 | --- | --- | --- | --- |
 | Consensus/ledger change | None | Yes: a new recognition rule | Yes: one new op, additive |
 | User sees | One tap (wallet signs and broadcasts three chained transactions) | One tap | One tap |
@@ -81,14 +81,16 @@ Option C. A normal Dogecoin transaction that moves tokens by carrying one `OP_RE
 
 ```text
 vin[0]   spends a P2PKH output of the SENDER, signature hash type SIGHASH_ALL (0x01)
-vout[k]  OP_RETURN  <data>        data = {"p":"d20","op":"send","tick":"dogi","amt":"100.5"}
+vout[k]  OP_RETURN  <data>        data = {"p":"drc-20","op":"send","tick":"dogi","amt":"100.5"}
 vout[k+1] the RECIPIENT (P2PKH or P2SH)
 vout[…]  change, etc.
 ```
 
-**Data.** ASCII JSON, at most 80 bytes, **exactly** the keys `p`, `op`, `tick`, `amt` (any order), all strings, `p` = `"d20"`, `op` = `"send"`. Anything else is not a send. The marker is `d20` **for now, and that is a placeholder, not a decision** (see [§9](#9-open-questions), question 1). The original reason was to avoid `p:"drc-20"` inside an `OP_RETURN`, which is the marker of the archived Universal DRC-20 experiment; the stack's own spec marks that experiment superseded by ÐogeTreats and never adopted, so the collision risk is smaller than first written. Vector `S-004` pins the current choice.
+**Data.** ASCII JSON, at most 80 bytes, **exactly** the keys `p`, `op`, `tick`, `amt` (any order), all strings, `p` = `"drc-20"`, `op` = `"send"`. Anything else is not a send.
 
-**This is ÐogeTreats' `t` operation applied to DRC-20 balances.** The pairing rule, the sender rule and the one-transaction shape are the same. The difference is whose ledger moves: a Treats transfer moves `p:"dt"` balances, a DRC-20 `send` would move the balances DRC-20 indexers already hold. See [treats/docs/COMPARISON-DRC20.md](https://github.com/jonheaven/treats/blob/main/docs/COMPARISON-DRC20.md).
+**Marker.** The send uses the ledger's own marker, `drc-20`. The op name `send` is what makes it a send; DRC-20 has only ever had `deploy`, `mint` and `transfer`, so nothing existing is reinterpreted, and a reader of the data can see at once which ledger moves. An earlier draft used a placeholder marker `d20` to stay clear of the archived "Universal DRC-20" experiment (`p:"drc-20"` in an `OP_RETURN` with ops `deploy`/`mint`/`transfer`, superseded by ÐogeTreats and never adopted). That caution is not needed for a distinct op. Two consequences: ÐogeTreats' spec says to ignore a pre-genesis `drc-20` message in an `OP_RETURN`, so it gets a one-line carve-out for `op:"send"` from the activation height; and `d20` is **not** a send (vector `S-004`). **This is the recommended choice, not a settled one:** it is a single constant (`SEND_MARKER`) if the indexers want something else.
+
+**This is ÐogeTreats' `t` operation applied to DRC-20 balances.** The pairing rule, the sender rule and the one-transaction shape are the same. The difference is whose ledger moves: a Treats transfer moves `p:"dt"` balances, this moves the balances DRC-20 indexers already hold. See [treats/docs/COMPARISON-DRC20.md](https://github.com/jonheaven/treats/blob/main/docs/COMPARISON-DRC20.md).
 
 **Sender.** The address of the output spent by `vin[0]`. It counts only if that input is P2PKH and its signature ends in `0x01` (`SIGHASH_ALL`, not `NONE`, `SINGLE` or `ANYONECANPAY`). A legacy signature with `SIGHASH_ALL` covers every output, **including the `OP_RETURN`**, so the sender has authorised exactly this amount to exactly this recipient. (This is the property the inscription route lacks.)
 
@@ -155,7 +157,7 @@ Note on cost asymmetry: the attacker pays for a commit and a reveal; the victim 
 
 ## 9. Open questions
 
-1. Marker: `d20` is a placeholder. The choice is between (a) `{"p":"drc-20","op":"send",…}`, which says plainly that it is the DRC-20 ledger and reads like Treats in the same way a Treats transfer does, at the cost of reusing a marker the archived Universal DRC-20 experiment used (its ops were `deploy`/`mint`/`transfer`, so `send` does not clash, but ÐogeTreats' spec says to ignore `drc-20` in `OP_RETURN`, so that wording would need a carve-out); (b) a new marker such as `d20`; (c) a binary prefix, shorter and not human-readable.
+1. Marker: `drc-20` + `op:"send"` is the recommendation (see §5). Alternatives: a new marker such as `d20` (no carve-out needed in the Treats spec, but it reads as a different ledger), or a binary prefix (shorter, not human-readable).
 2. Should the recipient be positional (as above) or an output index in the data? Positional matches the rest of the stack.
 3. Should multi-output batch sends exist? 80 bytes allows one. A binary encoding or a larger `-datacarriersize` would allow more; there is a community proposal (Dogecoin discussion #3829) to raise the relay limit, referenced in `dogenals/spec/protocols/universal-drc20/limitations.md`. Not needed for v1 of `send`.
 4. P2SH senders (multisig): excluded in v1 because the signature hash type is not cheaply checkable.
