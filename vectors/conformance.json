@@ -1,0 +1,150 @@
+{
+  "version": "drc-20-conformance/1",
+  "description": "Executable conformance vectors for DRC-20 v1 (the deployed ledger rules) and the DRAFT single-step send extension. Hand-written from the rules in spec.md, then checked against reference/drc20.mjs. Amounts in `check` are raw integers scaled by the token's decimals.",
+  "parse": [
+    { "id": "P-001", "description": "valid mint, text/plain with charset", "contentType": "text/plain;charset=utf-8", "body": "{\"p\":\"drc-20\",\"op\":\"mint\",\"tick\":\"dogi\",\"amt\":\"1000\"}", "expect": { "op": "mint", "tick": "dogi", "amt": "1000" } },
+    { "id": "P-002", "description": "application/json is accepted", "contentType": "application/json", "body": "{\"p\":\"drc-20\",\"op\":\"mint\",\"tick\":\"dogi\",\"amt\":\"1000\"}", "expect": { "op": "mint", "tick": "dogi", "amt": "1000" } },
+    { "id": "P-003", "description": "other content types are ignored", "contentType": "image/png", "body": "{\"p\":\"drc-20\",\"op\":\"mint\",\"tick\":\"dogi\",\"amt\":\"1000\"}", "expect": null },
+    { "id": "P-004", "description": "content-type prefix match is case-sensitive", "contentType": "TEXT/PLAIN", "body": "{\"p\":\"drc-20\",\"op\":\"mint\",\"tick\":\"dogi\",\"amt\":\"1000\"}", "expect": null },
+    { "id": "P-005", "description": "no content type", "contentType": null, "body": "{\"p\":\"drc-20\",\"op\":\"mint\",\"tick\":\"dogi\",\"amt\":\"1000\"}", "expect": null },
+    { "id": "P-006", "description": "protocol literal is case-sensitive", "contentType": "text/plain", "body": "{\"p\":\"DRC-20\",\"op\":\"mint\",\"tick\":\"dogi\",\"amt\":\"1000\"}", "expect": null },
+    { "id": "P-007", "description": "numbers must be strings", "contentType": "text/plain", "body": "{\"p\":\"drc-20\",\"op\":\"mint\",\"tick\":\"dogi\",\"amt\":1000}   ", "expect": null },
+    { "id": "P-008", "description": "bodies under 40 bytes are ignored", "contentType": "text/plain", "body": "{\"p\":\"drc-20\",\"op\":\"mint\",\"tick\":\"d\"}", "expect": null },
+    { "id": "P-009", "description": "tick length is not checked while parsing", "contentType": "text/plain", "body": "{\"p\":\"drc-20\",\"op\":\"mint\",\"tick\":\"d\",\"amt\":\"1\"}", "expect": { "op": "mint", "tick": "d", "amt": "1" } },
+    { "id": "P-010", "description": "unknown op", "contentType": "text/plain", "body": "{\"p\":\"drc-20\",\"op\":\"burn\",\"tick\":\"dogi\",\"amt\":\"1000\"}", "expect": null },
+    { "id": "P-011", "description": "leading whitespace is fine", "contentType": "text/plain", "body": "   {\"p\":\"drc-20\",\"op\":\"mint\",\"tick\":\"dogi\",\"amt\":\"1\"}", "expect": { "op": "mint", "tick": "dogi", "amt": "1" } },
+    { "id": "P-012", "description": "a byte-order mark is not whitespace", "contentType": "text/plain", "body": "﻿{\"p\":\"drc-20\",\"op\":\"mint\",\"tick\":\"dogi\",\"amt\":\"1\"}", "expect": null },
+    { "id": "P-013", "description": "invalid UTF-8", "contentType": "text/plain", "bodyHex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "expect": null },
+    { "id": "P-014", "description": "unknown extra fields are ignored", "contentType": "text/plain", "body": "{\"p\":\"drc-20\",\"op\":\"mint\",\"tick\":\"dogi\",\"amt\":\"1\",\"foo\":1}", "expect": { "op": "mint", "tick": "dogi", "amt": "1" } },
+    { "id": "P-015", "description": "deploy with a numeric lim is not a deploy", "contentType": "text/plain", "body": "{\"p\":\"drc-20\",\"op\":\"deploy\",\"tick\":\"dogi\",\"max\":\"21000000\",\"lim\":1000}", "expect": null },
+    { "id": "P-016", "description": "minimal deploy", "contentType": "text/plain", "body": "{\"p\":\"drc-20\",\"op\":\"deploy\",\"tick\":\"dogi\",\"max\":\"21000000\"}", "expect": { "op": "deploy", "tick": "dogi", "max": "21000000" } }
+  ],
+  "sendParse": [
+    { "id": "S-001", "description": "canonical send", "data": "{\"p\":\"d20\",\"op\":\"send\",\"tick\":\"dogi\",\"amt\":\"100\"}", "expect": { "tick": "dogi", "amt": "100" } },
+    { "id": "S-002", "description": "key order does not matter", "data": "{\"op\":\"send\",\"p\":\"d20\",\"amt\":\"100\",\"tick\":\"dogi\"}", "expect": { "tick": "dogi", "amt": "100" } },
+    { "id": "S-003", "description": "extra key", "data": "{\"p\":\"d20\",\"op\":\"send\",\"tick\":\"dogi\",\"amt\":\"1\",\"to\":\"D\"}", "expect": null },
+    { "id": "S-004", "description": "the drc-20 marker is never a send (Universal DRC-20 collision guard)", "data": "{\"p\":\"drc-20\",\"op\":\"send\",\"tick\":\"dogi\",\"amt\":\"100\"}", "expect": null },
+    { "id": "S-005", "description": "over 80 bytes", "data": "{\"p\":\"d20\",\"op\":\"send\",\"tick\":\"dogi\",\"amt\":\"1000000000000000000000000000000000000000\"}", "expect": null },
+    { "id": "S-006", "description": "amt must be a string", "data": "{\"p\":\"d20\",\"op\":\"send\",\"tick\":\"dogi\",\"amt\":100}", "expect": null }
+  ],
+  "scenarios": [
+    {
+      "id": "SC-001",
+      "description": "full lifecycle: deploy, duplicate deploy, mints (cut to fit, exhausted), inscribe-transfer limits, first move settles, second move does nothing",
+      "steps": [
+        { "do": "new", "id": "d0i0", "to": "A", "height": 1, "body": "{\"p\":\"drc-20\",\"op\":\"deploy\",\"tick\":\"dogi\",\"max\":\"100\",\"lim\":\"60\",\"dec\":\"2\"}", "expect": { "parsed": true, "ok": true } },
+        { "do": "new", "id": "d1i0", "to": "B", "height": 1, "body": "{\"p\":\"drc-20\",\"op\":\"deploy\",\"tick\":\"DOGI\",\"max\":\"5\",\"lim\":\"5\",\"dec\":\"2\"}", "expect": { "parsed": true, "ok": false, "err": "DuplicateTick" } },
+        { "do": "new", "id": "m0i0", "to": "A", "height": 2, "body": "{\"p\":\"drc-20\",\"op\":\"mint\",\"tick\":\"dogi\",\"amt\":\"1.001\"}", "expect": { "ok": false, "err": "AmountOverflow" } },
+        { "do": "new", "id": "m1i0", "to": "A", "height": 2, "body": "{\"p\":\"drc-20\",\"op\":\"mint\",\"tick\":\"dogi\",\"amt\":\"61\"}", "expect": { "ok": false, "err": "AmountExceedLimit" } },
+        { "do": "new", "id": "m2i0", "to": "A", "height": 2, "body": "{\"p\":\"drc-20\",\"op\":\"mint\",\"tick\":\"dogi\",\"amt\":\"60\"}", "expect": { "ok": true } },
+        { "do": "new", "id": "m3i0", "to": "B", "height": 2, "body": "{\"p\":\"drc-20\",\"op\":\"mint\",\"tick\":\"Dogi\",\"amt\":\"60\"}", "expect": { "ok": true } },
+        { "do": "new", "id": "m4i0", "to": "B", "height": 3, "body": "{\"p\":\"drc-20\",\"op\":\"mint\",\"tick\":\"dogi\",\"amt\":\"1\"}", "expect": { "ok": false, "err": "TickMinted" } },
+        { "do": "new", "id": "x0i0", "to": "A", "height": 4, "body": "{\"p\":\"drc-20\",\"op\":\"transfer\",\"tick\":\"dogi\",\"amt\":\"61\"}", "expect": { "ok": false, "err": "InsufficientBalance", "live": false } },
+        { "do": "new", "id": "x1i0", "to": "A", "height": 4, "body": "{\"p\":\"drc-20\",\"op\":\"transfer\",\"tick\":\"dogi\",\"amt\":\"50\"}", "expect": { "ok": true, "live": true } },
+        { "do": "new", "id": "x2i0", "to": "A", "height": 4, "body": "{\"p\":\"drc-20\",\"op\":\"transfer\",\"tick\":\"dogi\",\"amt\":\"11\"}", "expect": { "ok": false, "err": "InsufficientBalance" } },
+        { "do": "move", "id": "x1i0", "from": "A", "to": "C", "height": 5, "expect": { "settled": true } },
+        { "do": "move", "id": "x1i0", "from": "C", "to": "D", "height": 6, "expect": { "settled": false } }
+      ],
+      "check": {
+        "balances": { "A:dogi": ["1000", "0"], "B:dogi": ["4000", "0"], "C:dogi": ["5000", "0"], "D:dogi": ["0", "0"] },
+        "minted": { "dogi": "10000" },
+        "holders": { "dogi": 3 }
+      }
+    },
+    {
+      "id": "SC-002",
+      "description": "a transfer inscription that lands in the fee returns the balance to the sender",
+      "steps": [
+        { "do": "new", "id": "d0i0", "to": "A", "height": 1, "body": "{\"p\":\"drc-20\",\"op\":\"deploy\",\"tick\":\"feee\",\"max\":\"100\",\"dec\":\"2\"}", "expect": { "ok": true } },
+        { "do": "new", "id": "m0i0", "to": "A", "height": 2, "body": "{\"p\":\"drc-20\",\"op\":\"mint\",\"tick\":\"feee\",\"amt\":\"10\"}", "expect": { "ok": true } },
+        { "do": "new", "id": "x0i0", "to": "A", "height": 3, "body": "{\"p\":\"drc-20\",\"op\":\"transfer\",\"tick\":\"feee\",\"amt\":\"4\"}", "expect": { "ok": true, "live": true } },
+        { "do": "move", "id": "x0i0", "from": "A", "to": null, "height": 4, "expect": { "settled": true } }
+      ],
+      "check": { "balances": { "A:feee": ["1000", "0"] }, "holders": { "feee": 1 } }
+    },
+    {
+      "id": "SC-003",
+      "description": "THE PROBLEM. Anyone can inscribe a transfer to your address, which locks your balance until you move that inscription. Not a bug in this ledger: it is what v1 specifies.",
+      "steps": [
+        { "do": "new", "id": "d0i0", "to": "A", "height": 1, "body": "{\"p\":\"drc-20\",\"op\":\"deploy\",\"tick\":\"grfy\",\"max\":\"1000\",\"lim\":\"100\",\"dec\":\"0\"}", "expect": { "ok": true } },
+        { "do": "new", "id": "m0i0", "to": "A", "height": 2, "body": "{\"p\":\"drc-20\",\"op\":\"mint\",\"tick\":\"grfy\",\"amt\":\"100\"}", "expect": { "ok": true } },
+        { "do": "new", "id": "x0i0", "to": "A", "height": 3, "note": "revealed by Mallory, paid for by Mallory, held by A", "body": "{\"p\":\"drc-20\",\"op\":\"transfer\",\"tick\":\"grfy\",\"amt\":\"100\"}", "expect": { "ok": true, "live": true } },
+        { "do": "new", "id": "x1i0", "to": "A", "height": 4, "note": "A's own transfer now fails", "body": "{\"p\":\"drc-20\",\"op\":\"transfer\",\"tick\":\"grfy\",\"amt\":\"1\"}", "expect": { "ok": false, "err": "InsufficientBalance" } },
+        { "do": "move", "id": "x0i0", "from": "A", "to": "A", "height": 5, "note": "A unlocks by sending Mallory's inscription to itself", "expect": { "settled": true } },
+        { "do": "new", "id": "x2i0", "to": "A", "height": 6, "body": "{\"p\":\"drc-20\",\"op\":\"transfer\",\"tick\":\"grfy\",\"amt\":\"1\"}", "expect": { "ok": true, "live": true } }
+      ],
+      "check": { "balances": { "A:grfy": ["100", "1"] }, "holders": { "grfy": 1 } }
+    },
+    {
+      "id": "SC-004",
+      "description": "deploy rules: supply, limit and decimals bounds, tick is exactly 4 UTF-8 bytes, ticks are case-insensitive",
+      "steps": [
+        { "do": "new", "id": "i0", "to": "A", "op": { "op": "deploy", "tick": "aaaa", "max": "0" }, "expect": { "ok": false, "err": "InvalidSupply" } },
+        { "do": "new", "id": "i1", "to": "A", "op": { "op": "deploy", "tick": "aaab", "max": "18446744073709551616" }, "expect": { "ok": false, "err": "InvalidSupply" } },
+        { "do": "new", "id": "i2", "to": "A", "op": { "op": "deploy", "tick": "aaac", "max": "18446744073709551615" }, "expect": { "ok": true } },
+        { "do": "new", "id": "i3", "to": "A", "op": { "op": "deploy", "tick": "aaad", "max": "10", "dec": "19" }, "expect": { "ok": false, "err": "DecimalsTooLarge" } },
+        { "do": "new", "id": "i4", "to": "A", "op": { "op": "deploy", "tick": "aaae", "max": "10", "dec": "1.5" }, "expect": { "ok": false, "err": "InvalidInteger" } },
+        { "do": "new", "id": "i5", "to": "A", "op": { "op": "deploy", "tick": "aaaf", "max": "1.5", "dec": "0" }, "expect": { "ok": false, "err": "InvalidInteger" } },
+        { "do": "new", "id": "i6", "to": "A", "op": { "op": "deploy", "tick": "aaag", "max": "10", "lim": "0" }, "expect": { "ok": false, "err": "MintLimitOutOfRange" } },
+        { "do": "new", "id": "i7", "to": "A", "op": { "op": "deploy", "tick": "aaah", "max": "10", "dec": "8.0" }, "expect": { "ok": true } },
+        { "do": "new", "id": "i8", "to": "A", "op": { "op": "deploy", "tick": "aaai", "max": "10", "dec": "256" }, "expect": { "ok": false, "err": "Overflow" } },
+        { "do": "new", "id": "i9", "to": "A", "op": { "op": "deploy", "tick": "aaa", "max": "10" }, "expect": { "ok": false, "err": "InvalidTickLen" } },
+        { "do": "new", "id": "i10", "to": "A", "op": { "op": "deploy", "tick": "aaaaa", "max": "10" }, "expect": { "ok": false, "err": "InvalidTickLen" } },
+        { "do": "new", "id": "i11", "to": "B", "op": { "op": "deploy", "tick": "AAAC", "max": "10" }, "expect": { "ok": false, "err": "DuplicateTick" } },
+        { "do": "new", "id": "i12", "to": "A", "note": "3 characters, 4 bytes: a valid tick", "op": { "op": "deploy", "tick": "ébc", "max": "10" }, "expect": { "ok": true } },
+        { "do": "new", "id": "i13", "to": "A", "op": { "op": "deploy", "tick": "aaaj", "max": "1_0" }, "expect": { "ok": true } }
+      ],
+      "check": { "tokenCount": 4 }
+    },
+    {
+      "id": "SC-005",
+      "description": "number grammar on mint: digits, one dot, underscores after the first digit; nothing else",
+      "steps": [
+        { "do": "new", "id": "d0i0", "to": "A", "height": 1, "body": "{\"p\":\"drc-20\",\"op\":\"deploy\",\"tick\":\"numb\",\"max\":\"1000\",\"dec\":\"2\"}", "expect": { "ok": true } },
+        { "do": "new", "id": "m0", "to": "A", "op": { "op": "mint", "tick": "numb", "amt": "1_0" }, "expect": { "ok": true } },
+        { "do": "new", "id": "m1", "to": "A", "op": { "op": "mint", "tick": "numb", "amt": ".5" }, "expect": { "ok": false, "err": "InvalidNum" } },
+        { "do": "new", "id": "m2", "to": "A", "op": { "op": "mint", "tick": "numb", "amt": "5." }, "expect": { "ok": false, "err": "InvalidNum" } },
+        { "do": "new", "id": "m3", "to": "A", "op": { "op": "mint", "tick": "numb", "amt": "1e3" }, "expect": { "ok": false, "err": "InvalidNum" } },
+        { "do": "new", "id": "m4", "to": "A", "op": { "op": "mint", "tick": "numb", "amt": "-1" }, "expect": { "ok": false, "err": "InvalidNum" } },
+        { "do": "new", "id": "m5", "to": "A", "op": { "op": "mint", "tick": "numb", "amt": "+1" }, "expect": { "ok": false, "err": "InvalidNum" } },
+        { "do": "new", "id": "m6", "to": "A", "op": { "op": "mint", "tick": "numb", "amt": " 1" }, "expect": { "ok": false, "err": "InvalidNum" } },
+        { "do": "new", "id": "m7", "to": "A", "op": { "op": "mint", "tick": "numb", "amt": "0x1" }, "expect": { "ok": false, "err": "InvalidNum" } },
+        { "do": "new", "id": "m8", "to": "A", "op": { "op": "mint", "tick": "numb", "amt": "1.2.3" }, "expect": { "ok": false, "err": "InvalidNum" } },
+        { "do": "new", "id": "m9", "to": "A", "op": { "op": "mint", "tick": "numb", "amt": "0" }, "expect": { "ok": false, "err": "InvalidZeroAmount" } },
+        { "do": "new", "id": "m10", "to": "A", "op": { "op": "mint", "tick": "zzzz", "amt": "1" }, "expect": { "ok": false, "err": "TickNotFound" } }
+      ],
+      "check": { "balances": { "A:numb": ["1000", "0"] }, "minted": { "numb": "1000" } }
+    },
+    {
+      "id": "SC-006",
+      "description": "DRAFT single-step send: debits available balance only, never coins locked in a transfer inscription",
+      "steps": [
+        { "do": "new", "id": "d0i0", "to": "A", "height": 1, "body": "{\"p\":\"drc-20\",\"op\":\"deploy\",\"tick\":\"sstt\",\"max\":\"1000\",\"lim\":\"1000\",\"dec\":\"2\"}", "expect": { "ok": true } },
+        { "do": "new", "id": "m0i0", "to": "A", "height": 2, "body": "{\"p\":\"drc-20\",\"op\":\"mint\",\"tick\":\"sstt\",\"amt\":\"100\"}", "expect": { "ok": true } },
+        { "do": "send", "from": "A", "to": "B", "tick": "sstt", "amt": "30", "height": 3, "expect": { "ok": true } },
+        { "do": "new", "id": "x0i0", "to": "A", "height": 4, "body": "{\"p\":\"drc-20\",\"op\":\"transfer\",\"tick\":\"sstt\",\"amt\":\"50\"}", "expect": { "ok": true, "live": true } },
+        { "do": "send", "from": "A", "to": "B", "tick": "sstt", "amt": "30", "height": 5, "expect": { "ok": false, "err": "InsufficientBalance" } },
+        { "do": "send", "from": "A", "to": "A", "tick": "sstt", "amt": "1", "height": 5, "expect": { "ok": false, "err": "SelfSend" } },
+        { "do": "send", "from": "A", "to": "B", "tick": "sstt", "amt": "0", "height": 5, "expect": { "ok": false, "err": "InvalidZeroAmount" } },
+        { "do": "send", "from": "A", "to": "B", "tick": "nope", "amt": "1", "height": 5, "expect": { "ok": false, "err": "TickNotFound" } },
+        { "do": "send", "from": "A", "to": "B", "tick": "sstt", "amt": "20", "height": 6, "expect": { "ok": true } },
+        { "do": "move", "id": "x0i0", "from": "A", "to": "C", "height": 7, "expect": { "settled": true } }
+      ],
+      "check": {
+        "balances": { "A:sstt": ["0", "0"], "B:sstt": ["5000", "0"], "C:sstt": ["5000", "0"] },
+        "minted": { "sstt": "10000" },
+        "holders": { "sstt": 2 }
+      }
+    },
+    {
+      "id": "SC-007",
+      "description": "DRAFT single-step send of a whole balance removes the sender from the holder set",
+      "steps": [
+        { "do": "new", "id": "d0i0", "to": "A", "height": 1, "body": "{\"p\":\"drc-20\",\"op\":\"deploy\",\"tick\":\"alls\",\"max\":\"1000\",\"lim\":\"10\",\"dec\":\"0\"}", "expect": { "ok": true } },
+        { "do": "new", "id": "m0i0", "to": "A", "height": 2, "body": "{\"p\":\"drc-20\",\"op\":\"mint\",\"tick\":\"alls\",\"amt\":\"5\"}", "expect": { "ok": true } },
+        { "do": "send", "from": "A", "to": "B", "tick": "alls", "amt": "5", "height": 3, "expect": { "ok": true } }
+      ],
+      "check": { "balances": { "A:alls": ["0", "0"], "B:alls": ["5", "0"] }, "holders": { "alls": 1 } }
+    }
+  ]
+}

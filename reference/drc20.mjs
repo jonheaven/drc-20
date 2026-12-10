@@ -1,0 +1,450 @@
+// DRC-20 reference ledger.
+//
+// Pure functions over an in-memory key/value map. No chain access: the caller
+// feeds it the already-resolved events of a block, in chain order.
+//
+//   parseOp(contentType, body)                   -> Op | null
+//   applyNew(kv, ctx, id, op, to)                -> boolean   (true = live transfer inscription)
+//   applyTransfer(kv, ctx, id, from, to | null)  -> boolean   (first move of a live transfer inscription)
+//   applySend(kv, ctx, send)                     -> Receipt   (DRAFT extension, docs/SST.md; off by default)
+//
+// The rules are the ones the deployed DRC-20 ledger follows (wonky-dogeord,
+// CC0-1.0, https://github.com/tylordius/wonky-dogeord, commit 206003f), as
+// ported to Rust in dogex `src/indexer/updater/drc20_v1.rs`. spec.md is the
+// prose; this file is the executable form. Where they disagree, fix one.
+
+export const PROTOCOL = 'drc-20';
+export const MAX_DECIMAL_WIDTH = 18;
+export const TICK_BYTES = 4;
+export const MIN_BODY_BYTES = 40;
+export const U128_MAX = (1n << 128n) - 1n;
+export const U64_MAX = (1n << 64n) - 1n;
+
+// ---------------------------------------------------------------------------
+// Numbers (bigdecimal 0.4 `from_str`, restricted to what DRC-20 can use)
+// ---------------------------------------------------------------------------
+
+function pow10(n) {
+  const v = 10n ** BigInt(n);
+  return v <= U128_MAX ? v : null;
+}
+
+/** `{ mantissa: bigint | null, scale }`. mantissa null = does not fit u128, which every rule rejects. */
+export function parseNum(s) {
+  if (typeof s !== 'string') return null;
+  if (s.startsWith('.') || s.endsWith('.') || /[eE+-]/.test(s)) return null;
+  const dot = s.indexOf('.');
+  const lead = dot === -1 ? s : s.slice(0, dot);
+  const trail = dot === -1 ? '' : s.slice(dot + 1);
+  if (trail.includes('.')) return null;
+  const joined = lead + trail;
+  if (joined === '' || joined.startsWith('_')) return null;
+  if (!/^[0-9_]*$/.test(joined) || !/[0-9]/.test(joined)) return null;
+  const scale = [...trail].filter((c) => c >= '0' && c <= '9').length;
+  if (scale > MAX_DECIMAL_WIDTH) return null;
+  let m = BigInt(joined.replace(/_/g, ''));
+  if (m > U128_MAX) m = null;
+  return { mantissa: m, scale };
+}
+
+const isZero = (n) => n.mantissa === 0n;
+
+/** Exact integer value of n * 10^dec, or null when it is not an integer or does not fit u128. */
+export function scaled(n, dec) {
+  if (n.mantissa === null) return null;
+  if (dec >= n.scale) {
+    const p = pow10(dec - n.scale);
+    if (p === null) return null;
+    const v = n.mantissa * p;
+    return v <= U128_MAX ? v : null;
+  }
+  const d = pow10(n.scale - dec);
+  if (d === null) return null;
+  return n.mantissa % d === 0n ? n.mantissa / d : null;
+}
+
+/** n > integer. */
+function gtInt(n, k) {
+  if (n.mantissa === null) return true;
+  const p = pow10(n.scale);
+  if (p === null) return false;
+  const kp = k * p;
+  if (kp > U128_MAX) return false;
+  return n.mantissa > kp;
+}
+
+// ---------------------------------------------------------------------------
+// Parsing
+// ---------------------------------------------------------------------------
+
+/** The operation in an inscription body, or null. Tick length is checked when the op runs, not here. */
+export function parseOp(contentType, body) {
+  const bytes = typeof body === 'string' ? new TextEncoder().encode(body) : body;
+  if (!bytes || bytes.length < MIN_BODY_BYTES) return null;
+  let text;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+  if (typeof contentType !== 'string') return null;
+  if (!contentType.startsWith('text/plain') && !contentType.startsWith('application/json')) return null;
+  let v;
+  try {
+    v = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (v === null || typeof v !== 'object' || Array.isArray(v) || v.p !== PROTOCOL) return null;
+  const str = (k) => (typeof v[k] === 'string' ? v[k] : undefined);
+  const opt = (k) => (v[k] === undefined || v[k] === null ? undefined : typeof v[k] === 'string' ? v[k] : false);
+  switch (v.op) {
+    case 'deploy': {
+      const tick = str('tick');
+      const max = str('max');
+      const lim = opt('lim');
+      const dec = opt('dec');
+      if (tick === undefined || max === undefined || lim === false || dec === false) return null;
+      return { op: 'deploy', tick, max, lim, dec };
+    }
+    case 'mint':
+    case 'transfer': {
+      const tick = str('tick');
+      const amt = str('amt');
+      if (tick === undefined || amt === undefined) return null;
+      return { op: v.op, tick, amt };
+    }
+    default:
+      return null;
+  }
+}
+
+/** Lowercased tick, zero-padded to 16 bytes, hex. Null unless the tick is exactly 4 UTF-8 bytes. */
+export function tickKey(tick) {
+  const raw = new TextEncoder().encode(tick);
+  if (raw.length !== TICK_BYTES) return null;
+  const low = new TextEncoder().encode(tick.toLowerCase());
+  if (low.length > TICK_BYTES * 4) return null;
+  const buf = new Uint8Array(TICK_BYTES * 4);
+  buf.set(low);
+  return [...buf].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// ---------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------
+
+/** kv is a plain Map<string, any>. Keys match the dogex lane so state digests can be compared. */
+export const keys = {
+  token: (tk) => `t|${tk}`,
+  balance: (script, tk) => `b|${script}|${tk}`,
+  holder: (tk, script) => `h|${tk}|${script}`,
+  transferable: (script, tk, id) => `tl|${script}|${tk}|${id}`,
+  inscribeTransfer: (id) => `x|${id}`,
+  receipt: (id) => `i|${id}`,
+  holdersCount: (tk) => `hc|${tk}`,
+  tokens: 's|tokens'
+};
+
+const bump = (kv, k, d) => kv.set(k, (kv.get(k) ?? 0) + d);
+const big = (s) => BigInt(s ?? '0');
+const getToken = (kv, tk) => kv.get(keys.token(tk));
+const getBalance = (kv, script, tk, tick) =>
+  kv.get(keys.balance(script, tk)) ?? { tick, overall: '0', transferable: '0' };
+
+function insertHolder(kv, tk, script) {
+  const k = keys.holder(tk, script);
+  if (!kv.has(k)) {
+    kv.set(k, '1');
+    bump(kv, keys.holdersCount(tk), 1);
+  }
+}
+
+function removeHolder(kv, tk, script) {
+  const k = keys.holder(tk, script);
+  if (kv.has(k)) {
+    kv.delete(k);
+    bump(kv, keys.holdersCount(tk), -1);
+  }
+}
+
+class Refuse extends Error {}
+const refuse = (name) => {
+  throw new Refuse(name);
+};
+
+function amountOf(token, amt) {
+  const a = parseNum(amt);
+  if (!a) refuse('InvalidNum');
+  if (a.scale > token.decimal) refuse('AmountOverflow');
+  return scaled(a, token.decimal) ?? U128_MAX;
+}
+
+// ---------------------------------------------------------------------------
+// Operations
+// ---------------------------------------------------------------------------
+
+function deploy(kv, ctx, id, to, op) {
+  const tk = tickKey(op.tick);
+  if (!tk) refuse('InvalidTickLen');
+  if (getToken(kv, tk)) refuse('DuplicateTick');
+  const d = parseNum(op.dec ?? String(MAX_DECIMAL_WIDTH));
+  if (!d) refuse('InvalidNum');
+  const dv0 = scaled(d, 0);
+  if (dv0 === null) refuse('InvalidInteger');
+  if (dv0 > 255n) refuse('Overflow');
+  const dv = Number(dv0);
+  if (dv > MAX_DECIMAL_WIDTH) refuse('DecimalsTooLarge');
+  const supply = parseNum(op.max);
+  if (!supply) refuse('InvalidNum');
+  if (isZero(supply) || gtInt(supply, U64_MAX)) refuse('InvalidSupply');
+  const limit = parseNum(op.lim ?? op.max);
+  if (!limit) refuse('InvalidNum');
+  if (isZero(limit) || gtInt(limit, U64_MAX)) refuse('MintLimitOutOfRange');
+  const s = scaled(supply, dv);
+  if (s === null) refuse('InvalidInteger');
+  const l = scaled(limit, dv);
+  if (l === null) refuse('InvalidInteger');
+  kv.set(keys.token(tk), {
+    tick: op.tick,
+    inscription_id: id,
+    supply: s.toString(),
+    limit_per_mint: l.toString(),
+    decimal: dv,
+    minted: '0',
+    deploy_by: to,
+    deployed_height: ctx.height,
+    latest_mint_height: ctx.height
+  });
+  bump(kv, keys.tokens, 1);
+  return null;
+}
+
+function mint(kv, ctx, to, op) {
+  const tk = tickKey(op.tick);
+  if (!tk) refuse('InvalidTickLen');
+  const t = getToken(kv, tk);
+  if (!t) refuse('TickNotFound');
+  let a = amountOf(t, op.amt);
+  if (a === 0n) refuse('InvalidZeroAmount');
+  if (a > big(t.limit_per_mint)) refuse('AmountExceedLimit');
+  const minted = big(t.minted);
+  const supply = big(t.supply);
+  if (minted >= supply) refuse('TickMinted');
+  if (a + minted > supply) a = supply - minted;
+  const b = getBalance(kv, to, tk, op.tick);
+  const overall = big(b.overall) + a;
+  if (overall > U128_MAX) refuse('Overflow');
+  b.overall = overall.toString();
+  kv.set(keys.balance(to, tk), b);
+  insertHolder(kv, tk, to);
+  t.minted = (minted + a).toString();
+  t.latest_mint_height = ctx.height;
+  kv.set(keys.token(tk), t);
+  return a;
+}
+
+function inscribeTransfer(kv, id, to, op) {
+  const tk = tickKey(op.tick);
+  if (!tk) refuse('InvalidTickLen');
+  const t = getToken(kv, tk);
+  if (!t) refuse('TickNotFound');
+  const a = amountOf(t, op.amt);
+  if (a === 0n || a > big(t.supply)) refuse('AmountOverflow');
+  const b = getBalance(kv, to, tk, op.tick);
+  const overall = big(b.overall);
+  const transferable = big(b.transferable);
+  if (overall < transferable) refuse('Overflow');
+  if (overall - transferable < a) refuse('InsufficientBalance');
+  b.transferable = (transferable + a).toString();
+  kv.set(keys.balance(to, tk), b);
+  const info = { tick: t.tick, amt: a.toString() };
+  kv.set(keys.transferable(to, tk, id), info);
+  kv.set(keys.inscribeTransfer(id), info);
+  return a;
+}
+
+/**
+ * A new inscription landed in an output of its own reveal, owned by `to`.
+ * Returns true when it is now a live transfer inscription (track its UTXO).
+ */
+export function applyNew(kv, ctx, id, op, to) {
+  let amount = null;
+  let err = null;
+  try {
+    amount =
+      op.op === 'deploy' ? deploy(kv, ctx, id, to, op) : op.op === 'mint' ? mint(kv, ctx, to, op) : inscribeTransfer(kv, id, to, op);
+  } catch (e) {
+    if (!(e instanceof Refuse)) throw e;
+    err = e.message;
+  }
+  kv.set(keys.receipt(id), {
+    op: op.op === 'transfer' ? 'inscribe-transfer' : op.op,
+    tick: op.tick,
+    height: ctx.height,
+    txid: ctx.txid,
+    to,
+    amount: amount === null ? null : amount.toString(),
+    ok: err === null,
+    err
+  });
+  return err === null && op.op === 'transfer';
+}
+
+/**
+ * First move of a live transfer inscription. `to === null` means it went to
+ * the fee, so the sender gets the balance back. Returns true when it settled.
+ */
+export function applyTransfer(kv, ctx, id, from, to) {
+  const info = kv.get(keys.inscribeTransfer(id));
+  if (!info) return false;
+  const tk = tickKey(info.tick);
+  if (!tk) return false;
+  let amount = null;
+  let err = null;
+  try {
+    const tl = keys.transferable(from, tk, id);
+    const t = kv.get(tl);
+    if (!t) refuse('TransferableNotFound');
+    const a = big(t.amt);
+    const token = getToken(kv, tk);
+    if (!token) refuse('TickNotFound');
+    const fb = getBalance(kv, from, tk, token.tick);
+    if (big(fb.overall) < a) refuse('Overflow');
+    if (big(fb.transferable) < a) refuse('Overflow');
+    const fo = big(fb.overall) - a;
+    fb.overall = fo.toString();
+    fb.transferable = (big(fb.transferable) - a).toString();
+    kv.set(keys.balance(from, tk), fb);
+    const toKey = to ?? from;
+    const tb = getBalance(kv, toKey, tk, token.tick); // re-read: toKey may be `from`
+    const next = big(tb.overall) + a;
+    if (next > U128_MAX) refuse('Overflow');
+    tb.overall = next.toString();
+    kv.set(keys.balance(toKey, tk), tb);
+    insertHolder(kv, tk, toKey);
+    if (fo === 0n && from !== toKey) removeHolder(kv, tk, from);
+    kv.delete(tl);
+    kv.delete(keys.inscribeTransfer(id));
+    amount = a;
+  } catch (e) {
+    if (!(e instanceof Refuse)) throw e;
+    err = e.message;
+  }
+  const prior = kv.get(keys.receipt(id)) ?? { op: 'inscribe-transfer', tick: info.tick, ok: true, err: null };
+  kv.set(keys.receipt(id), {
+    ...prior,
+    op: 'transfer',
+    height: ctx.height,
+    txid: ctx.txid,
+    from,
+    to: to ?? from,
+    amount: amount === null ? prior.amount ?? null : amount.toString(),
+    ok: err === null,
+    err
+  });
+  return err === null;
+}
+
+// ---------------------------------------------------------------------------
+// DRAFT extension: single-step send (docs/SST.md). Not part of DRC-20 v1.
+// ---------------------------------------------------------------------------
+
+export const SEND_MARKER = 'd20';
+export const MAX_OP_RETURN_DATA = 80;
+
+/**
+ * Parse the data of an OP_RETURN output. Returns { tick, amt } or null.
+ * Strict: ASCII JSON, exactly the keys p, op, tick, amt, all strings, at most 80 bytes.
+ */
+export function parseSendData(data) {
+  const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data;
+  if (!bytes || bytes.length === 0 || bytes.length > MAX_OP_RETURN_DATA) return null;
+  let text;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+  let v;
+  try {
+    v = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return null;
+  const ks = Object.keys(v).sort().join(',');
+  if (ks !== 'amt,op,p,tick') return null;
+  if (v.p !== SEND_MARKER || v.op !== 'send') return null;
+  if (typeof v.tick !== 'string' || typeof v.amt !== 'string') return null;
+  return { tick: v.tick, amt: v.amt };
+}
+
+/**
+ * Apply a single-step send. The caller has already resolved, from the chain:
+ *   from   address of vin[0]'s prevout; only valid when that input is P2PKH and signed SIGHASH_ALL
+ *   to     the first non-OP_RETURN output after the OP_RETURN output
+ * Spends AVAILABLE balance only (overall - transferable): coins locked in a
+ * transfer inscription are not touched.
+ */
+export function applySend(kv, ctx, { from, to, tick, amt, id }) {
+  let amount = null;
+  let err = null;
+  try {
+    if (!from || !to) refuse('NoParty');
+    if (from === to) refuse('SelfSend');
+    const tk = tickKey(tick);
+    if (!tk) refuse('InvalidTickLen');
+    const t = getToken(kv, tk);
+    if (!t) refuse('TickNotFound');
+    const a = amountOf(t, amt);
+    if (a === 0n) refuse('InvalidZeroAmount');
+    const fb = getBalance(kv, from, tk, t.tick);
+    const overall = big(fb.overall);
+    const locked = big(fb.transferable);
+    if (overall < locked) refuse('Overflow');
+    if (overall - locked < a) refuse('InsufficientBalance');
+    const tb = getBalance(kv, to, tk, t.tick);
+    const next = big(tb.overall) + a;
+    if (next > U128_MAX) refuse('Overflow');
+    fb.overall = (overall - a).toString();
+    kv.set(keys.balance(from, tk), fb);
+    tb.overall = next.toString();
+    kv.set(keys.balance(to, tk), tb);
+    insertHolder(kv, tk, to);
+    if (overall - a === 0n) removeHolder(kv, tk, from);
+    amount = a;
+  } catch (e) {
+    if (!(e instanceof Refuse)) throw e;
+    err = e.message;
+  }
+  const r = {
+    op: 'send',
+    tick,
+    height: ctx.height,
+    txid: ctx.txid,
+    from,
+    to,
+    amount: amount === null ? null : amount.toString(),
+    ok: err === null,
+    err
+  };
+  kv.set(keys.receipt(id ?? `${ctx.txid}:send`), r);
+  return r;
+}
+
+// ---------------------------------------------------------------------------
+// Digest (same construction as the dogex side-lane engine)
+// ---------------------------------------------------------------------------
+
+/** Consensus key prefixes folded into the digest; receipts and counters are not. */
+export const DIGEST_PREFIXES = ['t|', 'b|', 'h|', 'tl|', 'x|'];
+
+/** Canonical, sorted dump of the consensus keys. Two indexers agree iff their dumps are equal. */
+export function stateDump(kv) {
+  return [...kv.entries()]
+    .filter(([k]) => DIGEST_PREFIXES.some((p) => k.startsWith(p)))
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([k, v]) => `${k}=${JSON.stringify(v, Object.keys(v ?? {}).sort())}`)
+    .join('\n');
+}

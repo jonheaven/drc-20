@@ -1,0 +1,54 @@
+# BRC-20 and DRC-20
+
+DRC-20 is a port of BRC-20: the same JSON, the same three operations, and the same available/transferable model. This page maps one to the other and lists what does not carry over.
+
+## 1. Where BRC-20 is written down
+
+There is no single normative BRC-20 specification. There are four layers:
+
+1. **Domo's original document**, "brc-20 experiment" (2023), which calls itself the definitive white paper and says it will not change: <https://domo-2.gitbook.io/brc-20-experiment>. It is an experiment write-up, not a rule set. It leaves ordering, error handling and encoding to the reader.
+2. **Layer1 Foundation's documentation**, the maintained successor: <https://layer1.gitbook.io/layer1-foundation/protocols/brc-20/documentation>, with improvement proposals on its forum (<https://l1f.discourse.group>), for example the single-step transfer proposal.
+3. **Indexer rule sets**: Best in Slot / OPI's rules (<https://docs.bestinslot.xyz/docs/brc-20-indexer-rules>), UniSat's `libbrc20-indexer`, OKX's `ord` fork. They follow the Foundation docs and each other, and have diverged in places.
+4. **The indexers' code.** In practice, the code is the spec.
+
+DRC-20 had only layers 1 and 4, and layer 4 was never written down. This repository is layer 2.
+
+## 2. Mapping
+
+| BRC-20 | DRC-20 v1 |
+| --- | --- |
+| `"p": "brc-20"` | `"p": "drc-20"` |
+| Ordinals inscription, witness envelope | Doginals inscription, `scriptSig` of input 0 (wonky envelope) |
+| `deploy` / `mint` / `transfer`, JSON strings | Same |
+| Tick: 4 bytes (5 bytes self-mint, added later) | Exactly 4 bytes. No 5-byte self-mint |
+| `dec` default 18, max 18 | Same |
+| `max` ≤ 2⁶⁴−1 before scaling | Same |
+| Overall / available / transferable | Same |
+| First deploy of a tick wins, case-insensitive | Same |
+| Mint is cut to fit the remaining supply | Same |
+| First move of a transfer inscription settles; to the fee returns to the sender | Same |
+| Same-block order is block order | Same |
+| Cursed and vindicated inscriptions are not BRC-20 | **Not applicable.** Dogecoin has no cursed concept; the offset-0 rule plays the nearest role |
+| Jubilee height changes which inscriptions count | Not applicable |
+| `OP_RETURN` burn convention, self-mint tickers, programmable module | Not applicable |
+| Taproot witness envelope (`OP_FALSE OP_IF … OP_ENDIF`) | P2SH reveal; the envelope is in the scriptSig |
+| 40-byte body floor | Specific to wonky-dogeord's parser |
+
+## 3. What the chain changes
+
+| | Bitcoin | Dogecoin |
+| --- | --- | --- |
+| Inscription data | Witness, covered by a Schnorr script-path signature | scriptSig, **not** covered by the ECDSA signature unless the committed lock is used |
+| Why it matters | An envelope in a signed script is authenticated | A relayer can edit an unbound envelope in flight |
+| Signature scheme | Schnorr (Taproot), ECDSA | ECDSA only |
+| Addresses with a derivable key | P2TR, P2WPKH, P2PKH, P2SH-P2WPKH | P2PKH (P2SH multisig has no single key) |
+| Data in an output | `OP_RETURN` | `OP_RETURN`, 83 script bytes by relay policy (80 data bytes) |
+| Block time | ~10 min | ~1 min |
+| Reorg and finality | | Minutes, not an hour |
+
+See [SST.md §2](SST.md#2-what-bitcoin-proposed-and-why-it-cannot-be-copied) for the consequences.
+
+## 4. Single-step transfer, one line each
+
+- **Bitcoin**: signed key in the reveal script is the source; the inscription's holder is the recipient; legacy transfers are disabled for the key afterwards. Live on Fractal; being debated for Bitcoin mainnet.
+- **Dogecoin (this repository, draft)**: a `d20` `send` in an `OP_RETURN`, authorised by an ordinary `SIGHASH_ALL` input signature. Additive, ignorable by old indexers. See [SST.md](SST.md).
