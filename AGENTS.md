@@ -17,6 +17,8 @@ You are working on, or building against, the DRC-20 specification. Balances comp
 4. **`p` is exactly `drc-20`.** Content type starts with `text/plain` or `application/json`. Body is at least 40 bytes. Any field of the op, including the optional `lim` and `dec`, that is present but not a JSON string (`null` counts as absent) makes the whole inscription not an operation. It does not fall back to a default.
 5. **Transfers are two-step.** Inscribe-transfer locks available balance in the inscription. Only the first move settles; to the fee returns it to the sender. Do not settle on later moves.
 6. **Same-block order is block order.** A batching indexer must still let a mint see a deploy earlier in the same block.
+7. **JSON is serde_json's JSON.** Lone surrogate escapes, numbers that overflow f64, and nesting deeper than 127 make the whole body not an operation, even in ignored fields. Duplicate keys: last wins. `JSON.parse` alone gets all three wrong (spec §2, vectors P-017 to P-025).
+8. **A 4-byte tick and a tick of another length are never the same token**, even if they lowercase to the same letters (the Kelvin sign `K` lowercases to ASCII `k`). Whatever your key scheme, keep them apart (spec §3.2).
 
 ## Settled decisions (do not reopen without new data)
 
@@ -31,6 +33,8 @@ From [docs/V1.1.md §4](docs/V1.1.md#4-decisions), where the rejected options an
 - **D7:** 6 bytes maximum.
 - **D8:** `send` is a separate DRAFT with its own activation height.
 - **D9:** ask other indexers to adopt D2 and D3, so everyone agrees on which tokens exist.
+- **D10:** JSON is what serde_json 1.x accepts by default (rule 7 above).
+- **D11:** v1.1 is the tick rule plus clarifications. Nothing that moves balances.
 
 ## Things that look like improvements and are not
 

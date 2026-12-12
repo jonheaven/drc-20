@@ -31,7 +31,12 @@ An inscription is a DRC-20 operation if and only if all of these hold.
 1. **Envelope.** It is a *complete single-transaction* Doginals envelope in the `scriptSig` of **input 0** of its reveal transaction: `"ord" <npieces> <content-type> (<countdown> <chunk>)* [<tag> <value>]*`, parsed byte for byte as wonky-dogeord's parser does, including its `PUSHDATA2/4` length quirk. Multi-transaction (chained) bodies are never DRC-20 operations. Reference: dogex `src/indexer/updater/wonky_inscription.rs`.
 2. **Content type** starts with `text/plain` or `application/json` (case-sensitive prefix match; `TEXT/PLAIN` does not count).
 3. **Body** is valid UTF-8 and **at least 40 bytes** long. The floor is a wonky accident that became a rule; shorter bodies are not operations even if they are valid JSON.
-4. **JSON** parses, is an object, and `"p"` is exactly the string `"drc-20"` (case-sensitive).
+4. **JSON** parses as one value, is an object, and `"p"` is exactly the string `"drc-20"` (case-sensitive). JSON means what serde_json 1.x accepts with default settings, because that is what wonky-dogeord and the Rust indexers run. Where a general JSON parser is more lenient, the body is **not an operation** if, anywhere in it, including fields DRC-20 ignores:
+   - a string or key contains a lone surrogate escape (`"\ud800"`; a pair such as `"\ud83d\udc15"` is fine);
+   - a number rounds to infinity as an IEEE-754 double (`1e400`, a 400-digit integer);
+   - arrays and objects nest more than **127** deep, counting the outer object.
+
+   A duplicated key keeps its **last** value, `"p"` included. Vectors `P-017` to `P-025`. An indexer written in a language whose parser differs (JavaScript's `JSON.parse` accepts all three) must add these checks, or two indexers will disagree about the same inscription.
 5. **`"op"`** is `deploy`, `mint` or `transfer`, and every field of that op is a JSON **string** (a number is not accepted). Unknown fields are ignored. A leading byte-order mark is not whitespace and makes the body invalid; ordinary leading whitespace is fine.
 6. **It lands in an output of its own reveal.** An inscription whose sat goes to the fee does nothing as a new inscription (a *transfer* inscription that goes to the fee later is a different case, [§7](#7-transfer-inscription-lifecycle)).
 7. **Offset 0.** A new inscription is created only if no earlier inscription already sits at offset 0 of input 0.
@@ -59,6 +64,8 @@ In v1 the length rule was also an anti-spoofing rule. `DOGI` uses all four bytes
 ### 3.2 Why the keys are not padded
 
 Padding `abc` to 16 bytes gives the same key as the valid 4-byte tick `abc\u0000` (NUL is one UTF-8 byte and legal in JSON). Unpadded keys for the new lengths cannot collide with 32-digit v1 keys. Vector `SC-010`.
+
+The rule behind it: **a 4-byte tick and a tick of any other length are never the same token**, even when they lowercase to the same letters. The one character that makes this matter is the Kelvin sign `K` (U+212A, 3 bytes), which lowercases to ASCII `k`: the 4-byte tick `Ka` folds to `ka`, which is also a valid 2-byte tick. Any key scheme an indexer uses (canonical strings, hex, a separate table) must keep the two apart. Otherwise whichever was deployed first would erase the other, and a v1 token could disappear.
 
 ### 3.3 Why v1.1 is safe to apply to all history
 
@@ -154,6 +161,9 @@ These are not bugs in the spec. They are what the deployed ledger does, and wall
 3. **Stray transfer inscriptions** sit in wallets as UTXOs, hold balance hostage, and look like ordinary Doginals.
 4. **Inscription services** that inscribe to themselves first and forward to you create a transfer that is funded from the *service's* balance, not yours.
 5. **Lock-then-sell atomicity is a feature.** A live transfer inscription is a UTXO that carries a balance, so a marketplace can sell it with a partial-signature PSBT and settle DOGE for tokens atomically. Any change to transfers must keep this working ([docs/SST.md §8](docs/SST.md#8-what-must-not-break)).
+6. **Parser differences are balance differences.** An inscription that one indexer reads as a mint and another ignores is a token that exists on one market and not the other. The JSON rules in [§2](#2-recognising-an-operation) item 4 and the vectors exist so that this cannot happen between conformant indexers.
+7. **The reveal envelope is not signed.** Inscription data sits in the scriptSig, outside what the ECDSA signature covers, unless the lock commits to it ([docs/BRC-20.md §3](docs/BRC-20.md#3-what-the-chain-changes)). A relayer who sees an unbound deploy or mint in the mempool can rewrite its tick or amount and rebroadcast. Wallets MUST use a committed lock for new operations, deploys especially: a lock script that commits to the inscription data (for example by checking its hash), so that changing the data invalidates the spend.
+8. **Lookalikes across lengths.** A 4-byte tick can look like or fold to a shorter ASCII tick: `DОG` with a Cyrillic `О`, `DOG ` with a space, and `Ka` with the Kelvin sign, which lowercases to the same letters as the 2-byte `ka`. They are separate tokens by [§3.2](#32-why-the-keys-are-not-padded) (vector `SC-010`), and wallets mark them ([docs/WALLETS.md §5b](docs/WALLETS.md#5b-show-lookalike-ticks-as-lookalikes)).
 
 ## 10. Differences from BRC-20
 

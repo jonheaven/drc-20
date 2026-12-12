@@ -68,9 +68,11 @@ Point it at this repository and tell it to start with [AGENTS.md](../AGENTS.md).
    ```
    Refuse with `InvalidTickChar` when the length is fine but a character isn't. A refused deploy reserves nothing.
 2. **Your `|` key separator:** keep 4-byte ticks containing `|` by escaping them in the storage key (or keying on hex of the lowercased bytes), rather than refusing them. It's a storage detail, not a protocol rule.
-3. **Tests:** `npm test` runs `vectors/conformance.json`. Scenarios `SC-008` to `SC-011` cover the ticker rule, including real lookalike tickers from mainnet. Porting them to your `drc20_*` tests is the quickest check.
-4. **After the change:** re-run your replay. Expected effect: about 475 non-ASCII 5–6 byte tickers and 148 non-ASCII 1–3 byte tickers stop being tokens. Every ASCII ticker and every 4-byte balance stays as it is.
-5. **Before any further rule change:** [docs/CHANGE-RULES.md](CHANGE-RULES.md) has the checklist we hold ourselves to as well.
+3. **Your canonical key needs the length class.** The Kelvin sign `K` (U+212A, 3 bytes) lowercases to ASCII `k`. So the 4-byte tick `Ka` and the 2-byte tick `KA` both canonicalise to `KA` today, and whichever was deployed first would erase the other, including a v1 token. Keep 4-byte ticks and other lengths in separate key spaces (prefix the length, or a separate tree). Vector `SC-010`.
+4. **JSON edge cases:** if your parser is serde_json with default settings you already match. Otherwise see spec §2 item 4 (vectors `P-017` to `P-025`).
+5. **Tests:** `npm test` runs `vectors/conformance.json`. Scenarios `SC-008` to `SC-011` cover the ticker rule, including real lookalike tickers from mainnet. Porting them to your `drc20_*` tests is the quickest check.
+6. **After the change:** re-run your replay. Expected effect: about 475 non-ASCII 5–6 byte tickers and 148 non-ASCII 1–3 byte tickers stop being tokens. Every ASCII ticker and every 4-byte balance stays as it is.
+7. **Before any further rule change:** [docs/CHANGE-RULES.md](CHANGE-RULES.md) has the checklist we hold ourselves to as well.
 
 ## What we're asking
 

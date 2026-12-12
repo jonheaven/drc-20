@@ -84,6 +84,26 @@ function gtInt(n, k) {
 // Parsing
 // ---------------------------------------------------------------------------
 
+/** Deepest container nesting serde_json 1.x accepts by default (its recursion limit is 128; the outer object counts). */
+export const MAX_JSON_DEPTH = 127;
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+/**
+ * JSON.parse accepts three things serde_json (wonky-dogeord, dogex, and most Rust
+ * indexers) rejects. Any of them, anywhere in the body, makes it not an operation:
+ *   - a lone surrogate escape such as "\ud800", in a key or a value
+ *   - a number that does not fit a finite f64 (1e400, a 400-digit integer)
+ *   - containers nested more than MAX_JSON_DEPTH deep
+ */
+function serdeAccepts(v, depth = 0) {
+  if (typeof v === 'string') return !LONE_SURROGATE.test(v);
+  if (typeof v === 'number') return Number.isFinite(v);
+  if (v === null || typeof v !== 'object') return true;
+  if (depth + 1 > MAX_JSON_DEPTH) return false;
+  if (Array.isArray(v)) return v.every((x) => serdeAccepts(x, depth + 1));
+  return Object.entries(v).every(([k, x]) => !LONE_SURROGATE.test(k) && serdeAccepts(x, depth + 1));
+}
+
 /** The operation in an inscription body, or null. Tick length is checked when the op runs, not here. */
 export function parseOp(contentType, body) {
   const bytes = typeof body === 'string' ? new TextEncoder().encode(body) : body;
@@ -103,6 +123,7 @@ export function parseOp(contentType, body) {
     return null;
   }
   if (v === null || typeof v !== 'object' || Array.isArray(v) || v.p !== PROTOCOL) return null;
+  if (!serdeAccepts(v)) return null;
   const str = (k) => (typeof v[k] === 'string' ? v[k] : undefined);
   const opt = (k) => (v[k] === undefined || v[k] === null ? undefined : typeof v[k] === 'string' ? v[k] : false);
   switch (v.op) {

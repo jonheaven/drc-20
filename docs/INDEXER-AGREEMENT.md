@@ -66,7 +66,7 @@ Blocks that change nothing leave `d` as is. The consensus prefixes for DRC-20 ar
 Proposal:
 
 1. The reference indexer publishes `(height, digest)` every **10,000 blocks** from 4,609,720, in this repository (`checkpoints/mainnet.json`, not yet created because dogex's lane has not finished).
-2. Every indexer that serves DRC-20 exposes `GET /drc20/status` with `{ ledger, height, digest }`.
+2. Every indexer that serves DRC-20 exposes `GET /drc20/status` with `{ ledger, height, blockhash, digest, digest_v1 }`. `digest_v1` folds only 32-hex-digit (4-byte) tick keys, so v1 and v1.1 indexers can compare the tokens they share ([V1.1.md §5](V1.1.md#5-implementing-v11-in-an-indexer-checklist)).
 3. Wallets and markets compare two sources and show a warning when the digests at a common height differ.
 
 ## 4. Rolling out a rule change

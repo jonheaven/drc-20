@@ -24,4 +24,5 @@ By hand from the rules, then run against `reference/drc20.mjs`. Writing them fir
 
 - Transaction parsing (envelope extraction, sat flow, offset-0 rule) is not in the reference. It is in dogex `wonky_inscription.rs` and `sidelane/satflow.rs`, with tests.
 - No vector covers PUSHDATA2/4 envelope quirks or multi-transaction chains.
+- JSON parser differences against serde_json (lone surrogates, f64 overflow, nesting depth, duplicate keys) are covered by `P-017` to `P-025`. They were checked against serde_json 1.x itself, not only against the reference.
 - The reference lowercases ticks with the JavaScript rules; Rust's differ for a few Unicode characters. This only matters in the 4-byte namespace: v1.1 ticks are ASCII. Use ASCII ticks until a vector pins it down.

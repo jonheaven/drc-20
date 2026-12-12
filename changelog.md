@@ -8,6 +8,9 @@
 - `docs/CHANGE-RULES.md`: the bar for any DRC-20 change, with the 1–6 byte proposal as a worked example. `AGENTS.md` for AI tools; a pull request checklist.
 - `docs/INDEXER-AGREEMENT.md §1b`: thedoginalsexplorer's published rules compared line by line. `docs/BRC-20.md §4`: how BRC-20 added 5- and 6-byte ticks.
 - `docs/ROADMAP.md`: which Bitcoin BRC-20 work carries over to Dogecoin, and in what order.
+- JSON is pinned to serde_json 1.x behaviour: lone surrogate escapes, f64 overflow and nesting deeper than 127 make a body not an operation; duplicate keys keep the last value. The JS reference had accepted all three. Vectors `P-017` to `P-025`, checked against serde_json itself.
+- A 4-byte tick and a tick of another length are never one token (Kelvin sign `K` lowercases to ASCII `k`). Vector in `SC-010`.
+- Spec §9: parser differences, unsigned reveal envelopes (committed lock), lookalikes across lengths.
 - `docs/V1.1.md`: wonky era vs v1.1 comparison, implications for holders, deployers, indexers and wallets, and decisions D1–D9 with the rejected options.
 - `docs/FOR-THEDOGINALSEXPLORER.md`: why v1.1 counts history, from that indexer's own data, and what we ask it to change. `npm run report` reproduces the numbers.
 
