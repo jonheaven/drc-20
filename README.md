@@ -11,6 +11,7 @@ Status: **Draft 0.2, DRC-20 v1.1.** `spec.md` describes the ledger that exists, 
 | You are… | Read |
 | --- | --- |
 | Wanting the rules | [spec.md](spec.md) |
+| Wanting to know what v1.1 changes and why | [docs/V1.1.md](docs/V1.1.md) |
 | Building or fixing an indexer | [spec.md](spec.md), [CONFORMANCE.md](CONFORMANCE.md), [docs/INDEXER-AGREEMENT.md](docs/INDEXER-AGREEMENT.md), `reference/`, `vectors/` |
 | Building a wallet | [docs/WALLETS.md](docs/WALLETS.md) |
 | Asking "why is sending DRC-20 so painful, and can it be fixed?" | [docs/SST.md](docs/SST.md) |
@@ -38,6 +39,7 @@ Maintainer view, open for discussion.
 ```text
 spec.md                  DRC-20 v1.1: the deployed v1 rules plus 1-3, 5, 6 byte ticks
 AGENTS.md                rules AI tools must not get wrong
+docs/V1.1.md             v1 vs v1.1, implications, decision log
 docs/CHANGE-RULES.md     the bar any DRC-20 change must clear
 docs/ROADMAP.md          BRC-20 work, taken, adapted or left
 docs/FOR-THEDOGINALSEXPLORER.md   plain-language note for another indexer

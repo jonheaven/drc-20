@@ -7,6 +7,7 @@ You are working on, or building against, the DRC-20 specification. Balances comp
 - `spec.md` is the prose. `reference/drc20.mjs` is the executable form. `vectors/conformance.json` decides disputes. `npm test` must pass after every change.
 - v1 is the deployed ledger (wonky-dogeord). v1.1 adds the 1–3, 5 and 6 byte tick namespaces and changes no v1 balance.
 - Before proposing any change, read [docs/CHANGE-RULES.md](docs/CHANGE-RULES.md) and fill in its checklist. A change without vectors and mainnet numbers is not a change.
+- [docs/V1.1.md](docs/V1.1.md) is the full account of v1.1: a wonky-era vs v1.1 comparison table, the effect on holders, deployers, indexers and wallets, and the decision log.
 
 ## Rules you must not get wrong
 
@@ -16,6 +17,20 @@ You are working on, or building against, the DRC-20 specification. Balances comp
 4. **`p` is exactly `drc-20`.** Content type starts with `text/plain` or `application/json`. Body is at least 40 bytes. Any field of the op, including the optional `lim` and `dec`, that is present but not a JSON string (`null` counts as absent) makes the whole inscription not an operation. It does not fall back to a default.
 5. **Transfers are two-step.** Inscribe-transfer locks available balance in the inscription. Only the first move settles; to the fee returns it to the sender. Do not settle on later moves.
 6. **Same-block order is block order.** A batching indexer must still let a mint see a deploy earlier in the same block.
+
+## Settled decisions (do not reopen without new data)
+
+From [docs/V1.1.md §4](docs/V1.1.md#4-decisions), where the rejected options and the data are:
+
+- **D1:** the new lengths count over **all history**. No cutoff block, recent or future.
+- **D2:** `A–Z a–z 0–9 -` for every length except 4. Known cost: 623 tokens (`㍿`, `ðOGI`, …) that one indexer shows today are not tokens.
+- **D3:** 4-byte ticks are unchanged: any characters, `|` included. `||||` was always a valid tick and still is.
+- **D4:** new-length keys are unpadded.
+- **D5:** no holder-count or activity threshold for grandfathering.
+- **D6:** no `self_mint`, no `predeploy`.
+- **D7:** 6 bytes maximum.
+- **D8:** `send` is a separate DRAFT with its own activation height.
+- **D9:** ask other indexers to adopt D2 and D3, so everyone agrees on which tokens exist.
 
 ## Things that look like improvements and are not
 

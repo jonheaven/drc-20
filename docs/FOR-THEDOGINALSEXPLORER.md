@@ -40,6 +40,8 @@ Among the 100 most-held 5-byte and 6-byte tickers on your index, more than half 
 
 With 4 bytes, none of these could exist: `DOGI` uses all 4 bytes, so any fake version is longer. Opening 5 and 6 bytes to any character opens the door. A buyer searching `DOGI` on a market can't tell the difference. With the rule, they aren't tokens.
 
+The rule has a cost, and we'd rather say it up front: 623 tokens on your index are not ASCII, about 1,074 holder slots in all. Four have 20 or more holders: `㍿` (220), `ðOGI` (62), `DOG€` (21) and `$AK47` (20). We weighed that against leaving every big 4-letter ticker open to fakes and chose the rule. The full reasoning is in [V1.1.md §4](V1.1.md#4-decisions).
+
 ## The other differences (smaller, but they touch 4-byte balances)
 
 Our rules come from the original indexer, wonky-dogeord. Reading your SPEC.md, these rows differ. None of them is about the new tickers. We'd like to settle them together by replaying the same blocks with both rule sets and comparing one hash.

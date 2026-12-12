@@ -68,7 +68,7 @@ v1.1 is applied from the first inscription, with no activation height. That is a
 - v1.1 writes no key that v1 writes, so every 4-byte token, balance, holder and live transfer inscription is identical under both;
 - a v1.1 ledger digest restricted to 32-digit tick keys equals the v1 digest.
 
-Deploys at the new lengths were inscribed in public, on the same first-come rules as every 4-byte tick. Counting them rewards the people who inscribed them; it takes nothing from anyone.
+Deploys at the new lengths were inscribed in public, on the same first-come rules as every 4-byte tick. Counting them rewards the people who inscribed them and takes nothing from anyone who held a v1 token. A cutoff block, an activity threshold and other alternatives were considered and rejected. The comparison with the wonky era, the effects on each participant and the decision log are in [docs/V1.1.md](docs/V1.1.md).
 
 > Many descriptions of DRC-20 in the wild say "1–4 characters". They never matched the deployed ledger, and they do not match v1.1 either: `ébc` (4 bytes) is a token, `DÖG` (4 bytes) is a token, `DÖ` (3 bytes, not ASCII) is not. See [docs/INDEXER-AGREEMENT.md](docs/INDEXER-AGREEMENT.md).
 
