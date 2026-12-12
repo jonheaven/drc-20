@@ -8,6 +8,7 @@
 - `docs/CHANGE-RULES.md`: the bar for any DRC-20 change, with the 1–6 byte proposal as a worked example. `AGENTS.md` for AI tools; a pull request checklist.
 - `docs/INDEXER-AGREEMENT.md §1b`: thedoginalsexplorer's published rules compared line by line. `docs/BRC-20.md §4`: how BRC-20 added 5- and 6-byte ticks.
 - `docs/ROADMAP.md`: which Bitcoin BRC-20 work carries over to Dogecoin, and in what order.
+- `docs/FOR-THEDOGINALSEXPLORER.md`: why v1.1 counts history, from that indexer's own data, and what we ask it to change. `npm run report` reproduces the numbers.
 
 ## 0.1.0 (draft)
 

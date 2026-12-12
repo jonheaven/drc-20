@@ -5,7 +5,8 @@
   "type": "module",
   "description": "DRC-20: the fungible token standard of Dogecoin Doginals. Canonical public spec, reference ledger and conformance vectors.",
   "scripts": {
-    "test": "node --test reference/"
+    "test": "node --test reference/",
+    "report": "node scripts/non4-report.mjs"
   },
   "engines": {
     "node": ">=18"

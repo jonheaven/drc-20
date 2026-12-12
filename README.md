@@ -17,6 +17,7 @@ Status: **Draft 0.2, DRC-20 v1.1.** `spec.md` describes the ledger that exists, 
 | An indexer or marketplace operator deciding whether to apply the one-step `send` | [docs/PROPOSAL.md](docs/PROPOSAL.md) |
 | Posting about it | [docs/ANNOUNCE.md](docs/ANNOUNCE.md) |
 | Coming from BRC-20 | [docs/BRC-20.md](docs/BRC-20.md), [docs/ROADMAP.md](docs/ROADMAP.md) |
+| Running another DRC-20 indexer (thedoginalsexplorer and others) | [docs/FOR-THEDOGINALSEXPLORER.md](docs/FOR-THEDOGINALSEXPLORER.md) |
 | Proposing a rule change (person or AI) | [docs/CHANGE-RULES.md](docs/CHANGE-RULES.md), [AGENTS.md](AGENTS.md) |
 
 ## The problem in one paragraph
@@ -39,6 +40,8 @@ spec.md                  DRC-20 v1.1: the deployed v1 rules plus 1-3, 5, 6 byte 
 AGENTS.md                rules AI tools must not get wrong
 docs/CHANGE-RULES.md     the bar any DRC-20 change must clear
 docs/ROADMAP.md          BRC-20 work, taken, adapted or left
+docs/FOR-THEDOGINALSEXPLORER.md   plain-language note for another indexer
+scripts/non4-report.mjs  squatting and lookalike counts from a public indexer API
 docs/SST.md              single-step transfer for Dogecoin (DRAFT proposal)
 docs/INDEXER-AGREEMENT.md   where implementations differ, state digest, rollout process
 docs/BRC-20.md           mapping and differences
