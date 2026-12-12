@@ -24,6 +24,7 @@ From `thedoginalsexplorer.com/v1/drc20/tokens` on 12 Dec 2026. These are the 510
 - **There are real communities.** PUPPY has 1,323 holders and 190,103 mints. SHIBA has 1,015 holders and is fully minted. DOGE1 has 555 holders, XMARS 432. A cutoff block would wipe all of them out.
 - **There is squatting.** Of the 444 deployers we could look up, two wallets deployed 160 tickers (country names, exchange names). But two thirds of those tickers are still open to public mint, so the deployer owns nothing. The rest are dead names, like thousands of dead 4-letter ones.
 - **A cutoff block picked today goes to whoever is online today.** History is the only start date nobody chose.
+- **If a start block is on the table:** please read [GENESIS-VS-CUTOFF.md](GENESIS-VS-CUTOFF.md) before switching. The key risk is §3: if one indexer counts from genesis and another from a start block, every tick redeployed after that block becomes two different tokens, and that cannot be undone once the new one has holders. Whatever we choose, we should choose it together before anyone redeploys.
 
 `npm run report` in this repo re-runs these numbers from your API (`-- --deployers` adds the deployer lookup). Counts move a little as new deploys land.
 

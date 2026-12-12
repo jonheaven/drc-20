@@ -24,7 +24,7 @@ You are working on, or building against, the DRC-20 specification. Balances comp
 
 From [docs/V1.1.md §4](docs/V1.1.md#4-decisions), where the rejected options and the data are:
 
-- **D1:** the new lengths count over **all history**. No cutoff block, recent or future.
+- **D1:** the new lengths count over **all history**. No cutoff block, recent or future. A proposal to add one must answer [docs/GENESIS-VS-CUTOFF.md](docs/GENESIS-VS-CUTOFF.md) §5 point by point; a start block that voids tokens a public indexer shows is kind C.
 - **D2:** `A–Z a–z 0–9 -` for every length except 4. Known cost: 623 tokens (`㍿`, `ðOGI`, …) that one indexer shows today are not tokens.
 - **D3:** 4-byte ticks are unchanged: any characters, `|` included. `||||` was always a valid tick and still is.
 - **D4:** new-length keys are unpadded.
