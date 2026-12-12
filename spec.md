@@ -1,6 +1,6 @@
-# DRC-20 v1 — specification
+# DRC-20 v1.1 — specification
 
-**Status:** Draft 0.1. Describes the ledger that already exists on Dogecoin mainnet, written down for the first time.
+**Status:** Draft 0.2. v1 is the ledger that already exists on Dogecoin mainnet, written down for the first time. v1.1 adds the 1–3, 5 and 6 byte tick namespaces ([§3](#3-ticks)) and changes no v1 balance.
 **Marker:** `"p": "drc-20"` · **Carrier:** Doginals inscriptions · **First deploy:** block 4,609,720
 **Normative words:** MUST, MUST NOT, SHOULD, MAY as in RFC 2119.
 
@@ -8,7 +8,7 @@ DRC-20 was never specified. It was a port of Domo's BRC-20 experiment ([§12](#1
 
 If this document and wonky-dogeord disagree, that is a bug in this document. File an issue with a transaction.
 
-Nothing here changes any balance. Proposals that would change behaviour live in [docs/SST.md](docs/SST.md) and are marked DRAFT.
+v1.1 changes no v1 balance: it only recognises ticks that every v1 indexer ignores ([§3.3](#33-why-v11-is-safe-to-apply-to-all-history)). Proposals that would change behaviour live in [docs/SST.md](docs/SST.md) and are marked DRAFT. Every change to this document must clear [docs/CHANGE-RULES.md](docs/CHANGE-RULES.md).
 
 ---
 
@@ -40,9 +40,37 @@ The holder of a new inscription is the address of the output that receives it. B
 
 ## 3. Ticks
 
-A tick is **exactly 4 bytes of UTF-8** (not 4 characters: `ébc` is a valid tick, `dog` and `doggo` are not). Ticks compare lowercased; the ledger key is the lowercased bytes zero-padded to 16 bytes, hex. The first valid `deploy` of a tick is the only one: `DOGI`, `dogi` and `DoGi` are one token.
+Length is counted in **UTF-8 bytes** of the `tick` string exactly as inscribed, with no trimming or normalisation.
 
-> The 4-byte rule is stricter than almost every description of DRC-20 in the wild (many say "1–4 characters"). Old vectors, wallets and indexers that accept shorter ticks do not match the deployed ledger. See [docs/INDEXER-AGREEMENT.md](docs/INDEXER-AGREEMENT.md).
+| Tick length | Characters allowed | Since | Ledger key |
+| --- | --- | --- | --- |
+| **4 bytes** | any UTF-8 (`ébc`, `DOG\|`, `ðOG` and an emoji all count) | v1 | lowercased bytes, zero-padded to 16 bytes, hex (32 hex digits) |
+| **1–3, 5 or 6 bytes** | `A–Z`, `a–z`, `0–9` and `-` only | v1.1 | lowercased bytes, hex, **not** padded (2–12 hex digits) |
+| 0 or 7+ bytes | not a tick | — | — |
+
+Ticks compare lowercased. The first valid `deploy` of a tick is the only one: `DOGI`, `dogi` and `DoGi` are one token, and so are `PUPPY` and `puppy`. A refused deploy reserves nothing.
+
+A tick of a v1.1 length with any other character is refused with `InvalidTickChar`. A tick of length 0 or more than 6 bytes, and under the v1 ledger any tick that is not 4 bytes, is refused with `InvalidTickLen`.
+
+### 3.1 Why the v1.1 charset
+
+In v1 the length rule was also an anti-spoofing rule. `DOGI` uses all four bytes, so any lookalike (`DоGI` with a Cyrillic `о`, `DOGI` plus a zero-width space, a fullwidth `ｏ`) is 5 or 6 bytes long and was never a token. Accepting any bytes at 5 and 6 would undo that for every 4-letter ticker. Mainnet already holds such deploys: among the 100 most-held ticks of each length on thedoginalsexplorer.com (12 Dec 2026), more than half use characters outside `A–Z a–z 0–9 -`, including `DоGI`, `DοGI`, `DOGе`, `PEPе`, `ELоN`, `DｏGI`, `DJT` with a zero-width space after the `D`, and `BTC` followed by a braille blank. The charset is BRC-20's 6-byte charset ([docs/BRC-20.md](docs/BRC-20.md#4-tick-namespaces)). Vectors `SC-008` to `SC-011`.
+
+### 3.2 Why the keys are not padded
+
+Padding `abc` to 16 bytes gives the same key as the valid 4-byte tick `abc\u0000` (NUL is one UTF-8 byte and legal in JSON). Unpadded keys for the new lengths cannot collide with 32-digit v1 keys. Vector `SC-010`.
+
+### 3.3 Why v1.1 is safe to apply to all history
+
+v1.1 is applied from the first inscription, with no activation height. That is allowed only because it is **namespace-disjoint** ([docs/CHANGE-RULES.md](docs/CHANGE-RULES.md#2-the-three-kinds-of-change)):
+
+- every v1 indexer refuses every v1.1 tick, so no v1 operation changes meaning (`SC-011`);
+- v1.1 writes no key that v1 writes, so every 4-byte token, balance, holder and live transfer inscription is identical under both;
+- a v1.1 ledger digest restricted to 32-digit tick keys equals the v1 digest.
+
+Deploys at the new lengths were inscribed in public, on the same first-come rules as every 4-byte tick. Counting them rewards the people who inscribed them; it takes nothing from anyone.
+
+> Many descriptions of DRC-20 in the wild say "1–4 characters". They never matched the deployed ledger, and they do not match v1.1 either: `ébc` (4 bytes) is a token, `DÖG` (4 bytes) is a token, `DÖ` (3 bytes, not ASCII) is not. See [docs/INDEXER-AGREEMENT.md](docs/INDEXER-AGREEMENT.md).
 
 ## 4. Numbers
 
@@ -65,7 +93,7 @@ Amounts are stored as integers scaled by `10^dec` for the token. An amount is **
 
 `lim` and `dec` are optional strings. Checks run in this order and the first failure refuses the deploy:
 
-1. `tick` is exactly 4 bytes (`InvalidTickLen`).
+1. `tick` is valid ([§3](#3-ticks): `InvalidTickLen`, `InvalidTickChar`).
 2. The tick is not deployed (`DuplicateTick`).
 3. `dec` (default `"18"`) parses (`InvalidNum`), is an integer (`InvalidInteger`), is ≤ 255 (`Overflow`) and is ≤ 18 (`DecimalsTooLarge`).
 4. `max` parses (`InvalidNum`), is > 0 and ≤ 2⁶⁴−1 **before scaling** (`InvalidSupply`).
@@ -80,7 +108,7 @@ The deployer is the holder of the deploy inscription. It has no later privileges
 { "p": "drc-20", "op": "mint", "tick": "dogi", "amt": "1000" }
 ```
 
-In order: tick is 4 bytes; token exists (`TickNotFound`); `amt` valid for the token (`InvalidNum`, `AmountOverflow`); `amt` > 0 (`InvalidZeroAmount`); `amt` ≤ `lim` (`AmountExceedLimit`); `minted` < `max` (`TickMinted`). If `minted + amt` exceeds `max` the mint is **cut** to `max − minted` and succeeds. The holder of the mint inscription is credited to its **overall** balance. Moving a mint inscription later changes nothing.
+In order: tick is valid (§3); token exists (`TickNotFound`); `amt` valid for the token (`InvalidNum`, `AmountOverflow`); `amt` > 0 (`InvalidZeroAmount`); `amt` ≤ `lim` (`AmountExceedLimit`); `minted` < `max` (`TickMinted`). If `minted + amt` exceeds `max` the mint is **cut** to `max − minted` and succeeds. The holder of the mint inscription is credited to its **overall** balance. Moving a mint inscription later changes nothing.
 
 ### 5.3 transfer (inscribe-transfer)
 
@@ -88,7 +116,7 @@ In order: tick is 4 bytes; token exists (`TickNotFound`); `amt` valid for the to
 { "p": "drc-20", "op": "transfer", "tick": "dogi", "amt": "500" }
 ```
 
-In order: tick is 4 bytes; token exists; `amt` valid for the token; 0 < `amt` ≤ `max` (`AmountOverflow`); the holder's **available** balance ≥ `amt` (`InsufficientBalance`). On success the holder's **transferable** balance rises by `amt` and the inscription becomes a **live transfer inscription**. The holder's overall balance does not change yet.
+In order: tick is valid (§3); token exists; `amt` valid for the token; 0 < `amt` ≤ `max` (`AmountOverflow`); the holder's **available** balance ≥ `amt` (`InsufficientBalance`). On success the holder's **transferable** balance rises by `amt` and the inscription becomes a **live transfer inscription**. The holder's overall balance does not change yet.
 
 Note what is *not* checked: who paid for the inscription, and whether the holder agreed. See [§9](#9-known-properties-and-sharp-edges).
 
@@ -129,11 +157,11 @@ These are not bugs in the spec. They are what the deployed ledger does, and wall
 
 ## 10. Differences from BRC-20
 
-Same JSON, same three ops, same available/transferable model. Not the same ledger rules in every detail: Bitcoin-side rules (cursed and jubilee inscriptions, 5-byte self-mint tickers, `OP_RETURN` burns, programmable-module hooks) do not exist on Dogecoin. See [docs/BRC-20.md](docs/BRC-20.md).
+Same JSON, same three ops, same available/transferable model. Not the same ledger rules in every detail: Bitcoin-side rules (cursed and jubilee inscriptions, 5-byte self-mint, 6-byte pre-deploy, `OP_RETURN` burns, programmable-module hooks) do not exist on Dogecoin. DRC-20 v1.1 shares BRC-20's 6-byte charset but applies it to 1–3 and 5 byte ticks too, from genesis. See [docs/BRC-20.md](docs/BRC-20.md).
 
 ## 11. Conformance
 
-An indexer is DRC-20 v1 conformant when `vectors/conformance.json` passes (`npm test` runs the reference against it) and, on mainnet, when its state digest equals the published digest at the published heights ([docs/INDEXER-AGREEMENT.md](docs/INDEXER-AGREEMENT.md)).
+An indexer is DRC-20 v1.1 conformant when `vectors/conformance.json` passes (`npm test` runs the reference against it) and, on mainnet, when its state digest equals the published digest at the published heights ([docs/INDEXER-AGREEMENT.md](docs/INDEXER-AGREEMENT.md)).
 
 ## 12. Sources
 

@@ -98,7 +98,7 @@ vout[…]  change, etc.
 
 **One per transaction.** If the transaction has more than one `OP_RETURN` output, no send applies.
 
-**Validity.** In order: not self-send (`SelfSend`); tick is 4 bytes and deployed; `amt` valid for the token and > 0; **available** balance ≥ `amt` (`InsufficientBalance`). On success, sender overall −`amt`, recipient overall +`amt`. A send spends **available** balance only: coins locked in a live transfer inscription are untouched, so a marketplace listing can never be rugged by a send ([§8](#8-what-must-not-break)). `SC-006` and `SC-007` pin this down.
+**Validity.** In order: not self-send (`SelfSend`); tick is valid ([spec §3](../spec.md#3-ticks)) and deployed; `amt` valid for the token and > 0; **available** balance ≥ `amt` (`InsufficientBalance`). On success, sender overall −`amt`, recipient overall +`amt`. A send spends **available** balance only: coins locked in a live transfer inscription are untouched, so a marketplace listing can never be rugged by a send ([§8](#8-what-must-not-break)). `SC-006` and `SC-007` pin this down.
 
 **Order.** Transactions apply in block order, so a send sees every mint, transfer-settlement and send earlier in the block.
 

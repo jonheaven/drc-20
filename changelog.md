@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0 (draft): DRC-20 v1.1
+
+- **1–3, 5 and 6 byte ticks** in `A–Z a–z 0–9 -`, applied to all history. No v1 balance changes: every v1 indexer refuses them, and their keys cannot collide with v1 keys. 4-byte ticks are unchanged and still allow any characters.
+- New refusal `InvalidTickChar`. Unpadded keys for the new lengths, so `abc` and `abc\0` stay two tokens.
+- Vectors `SC-008` to `SC-011`, including lookalike ticks deployed on mainnet. 37 tests.
+- `docs/CHANGE-RULES.md`: the bar for any DRC-20 change, with the 1–6 byte proposal as a worked example. `AGENTS.md` for AI tools; a pull request checklist.
+- `docs/INDEXER-AGREEMENT.md §1b`: thedoginalsexplorer's published rules compared line by line. `docs/BRC-20.md §4`: how BRC-20 added 5- and 6-byte ticks.
+- `docs/ROADMAP.md`: which Bitcoin BRC-20 work carries over to Dogecoin, and in what order.
+
 ## 0.1.0 (draft)
 
 - First written specification of DRC-20 v1: the rules of the deployed ledger (wonky-dogeord), including the 4-byte tick, the 40-byte body floor and the number grammar.

@@ -12,10 +12,17 @@
 // CC0-1.0, https://github.com/tylordius/wonky-dogeord, commit 206003f), as
 // ported to Rust in dogex `src/indexer/updater/drc20_v1.rs`. spec.md is the
 // prose; this file is the executable form. Where they disagree, fix one.
+//
+// v1.1 (spec §3) adds the 1-3, 5 and 6 byte tick namespaces, ASCII charset only.
+// It writes no key that v1 writes, so a 4-byte ledger is unchanged by it.
+// ctx.ledger = 'v1' runs the strict 4-byte rules for comparing with v1 indexers.
 
 export const PROTOCOL = 'drc-20';
 export const MAX_DECIMAL_WIDTH = 18;
-export const TICK_BYTES = 4;
+export const TICK_BYTES = 4; // the v1 namespace: any 4 UTF-8 bytes
+export const TICK_MAX_BYTES = 6; // v1.1: 1-3, 5 and 6 byte namespaces
+export const TICK_CHARSET = /^[A-Za-z0-9-]+$/; // v1.1 namespaces only (BRC-20's 6-byte charset)
+export const LEDGER = 'v1.1'; // default rules; pass ctx.ledger = 'v1' for the 4-byte-only ledger
 export const MIN_BODY_BYTES = 40;
 export const U128_MAX = (1n << 128n) - 1n;
 export const U64_MAX = (1n << 64n) - 1n;
@@ -119,15 +126,35 @@ export function parseOp(contentType, body) {
   }
 }
 
-/** Lowercased tick, zero-padded to 16 bytes, hex. Null unless the tick is exactly 4 UTF-8 bytes. */
-export function tickKey(tick) {
-  const raw = new TextEncoder().encode(tick);
-  if (raw.length !== TICK_BYTES) return null;
+const toHex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+/**
+ * Why a tick is refused under a ledger, or null if it is valid (spec §3).
+ *   v1   : exactly 4 UTF-8 bytes, any characters.
+ *   v1.1 : v1, plus 1-3, 5 or 6 bytes drawn only from A-Z a-z 0-9 and '-'.
+ */
+export function tickError(tick, ledger = LEDGER) {
+  if (typeof tick !== 'string') return 'InvalidTickLen';
+  const n = new TextEncoder().encode(tick).length;
+  if (n === TICK_BYTES) return null;
+  if (ledger === 'v1' || n < 1 || n > TICK_MAX_BYTES) return 'InvalidTickLen';
+  return TICK_CHARSET.test(tick) ? null : 'InvalidTickChar';
+}
+
+/**
+ * Ledger key of a tick, or null if the tick is invalid.
+ * 4-byte ticks: lowercased bytes zero-padded to 16 bytes, hex (32 hex chars, unchanged from v1).
+ * Other lengths (v1.1): lowercased bytes, hex, NOT padded (2-12 hex chars). Padding them would
+ * collide `abc` with the valid 4-byte tick `abc\u0000`; the length of the key keeps the two apart.
+ */
+export function tickKey(tick, ledger = LEDGER) {
+  if (tickError(tick, ledger)) return null;
   const low = new TextEncoder().encode(tick.toLowerCase());
+  if (new TextEncoder().encode(tick).length !== TICK_BYTES) return toHex(low);
   if (low.length > TICK_BYTES * 4) return null;
   const buf = new Uint8Array(TICK_BYTES * 4);
   buf.set(low);
-  return [...buf].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return toHex(buf);
 }
 
 // ---------------------------------------------------------------------------
@@ -185,8 +212,8 @@ function amountOf(token, amt) {
 // ---------------------------------------------------------------------------
 
 function deploy(kv, ctx, id, to, op) {
-  const tk = tickKey(op.tick);
-  if (!tk) refuse('InvalidTickLen');
+  const tk = tickKey(op.tick, ctx.ledger);
+  if (!tk) refuse(tickError(op.tick, ctx.ledger) ?? 'InvalidTickLen');
   if (getToken(kv, tk)) refuse('DuplicateTick');
   const d = parseNum(op.dec ?? String(MAX_DECIMAL_WIDTH));
   if (!d) refuse('InvalidNum');
@@ -221,8 +248,8 @@ function deploy(kv, ctx, id, to, op) {
 }
 
 function mint(kv, ctx, to, op) {
-  const tk = tickKey(op.tick);
-  if (!tk) refuse('InvalidTickLen');
+  const tk = tickKey(op.tick, ctx.ledger);
+  if (!tk) refuse(tickError(op.tick, ctx.ledger) ?? 'InvalidTickLen');
   const t = getToken(kv, tk);
   if (!t) refuse('TickNotFound');
   let a = amountOf(t, op.amt);
@@ -244,9 +271,9 @@ function mint(kv, ctx, to, op) {
   return a;
 }
 
-function inscribeTransfer(kv, id, to, op) {
-  const tk = tickKey(op.tick);
-  if (!tk) refuse('InvalidTickLen');
+function inscribeTransfer(kv, ctx, id, to, op) {
+  const tk = tickKey(op.tick, ctx.ledger);
+  if (!tk) refuse(tickError(op.tick, ctx.ledger) ?? 'InvalidTickLen');
   const t = getToken(kv, tk);
   if (!t) refuse('TickNotFound');
   const a = amountOf(t, op.amt);
@@ -273,7 +300,7 @@ export function applyNew(kv, ctx, id, op, to) {
   let err = null;
   try {
     amount =
-      op.op === 'deploy' ? deploy(kv, ctx, id, to, op) : op.op === 'mint' ? mint(kv, ctx, to, op) : inscribeTransfer(kv, id, to, op);
+      op.op === 'deploy' ? deploy(kv, ctx, id, to, op) : op.op === 'mint' ? mint(kv, ctx, to, op) : inscribeTransfer(kv, ctx, id, to, op);
   } catch (e) {
     if (!(e instanceof Refuse)) throw e;
     err = e.message;
@@ -298,7 +325,7 @@ export function applyNew(kv, ctx, id, op, to) {
 export function applyTransfer(kv, ctx, id, from, to) {
   const info = kv.get(keys.inscribeTransfer(id));
   if (!info) return false;
-  const tk = tickKey(info.tick);
+  const tk = tickKey(info.tick, ctx.ledger);
   if (!tk) return false;
   let amount = null;
   let err = null;
@@ -393,8 +420,8 @@ export function applySend(kv, ctx, { from, to, tick, amt, id }) {
   try {
     if (!from || !to) refuse('NoParty');
     if (from === to) refuse('SelfSend');
-    const tk = tickKey(tick);
-    if (!tk) refuse('InvalidTickLen');
+    const tk = tickKey(tick, ctx.ledger);
+    if (!tk) refuse(tickError(tick, ctx.ledger) ?? 'InvalidTickLen');
     const t = getToken(kv, tk);
     if (!t) refuse('TickNotFound');
     const a = amountOf(t, amt);

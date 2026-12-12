@@ -25,7 +25,11 @@ DRC-20 balances should come from at least two independent indexers, compared per
 
 ## 5. Validate like the ledger, not like a form
 
-The wallet's deploy and mint validators should match [spec.md §2 to §5](../spec.md): ticks exactly 4 bytes, the number grammar in §4, bodies of at least 40 bytes, `p` exactly `drc-20`. Showing a user "success" for an operation the ledger ignores is the worst failure.
+The wallet's deploy and mint validators should match [spec.md §2 to §5](../spec.md): ticks of exactly 4 UTF-8 bytes, or 1–3, 5 or 6 bytes of `A–Z a–z 0–9 -` (v1.1), the number grammar in §4, bodies of at least 40 bytes, `p` exactly `drc-20`. Showing a user "success" for an operation the ledger ignores is the worst failure.
+
+## 5b. Show lookalike ticks as lookalikes
+
+The 4-byte namespace still allows any characters, so `DОG` (Cyrillic `О`) and `DOG` are two tokens, and `DOG ` with a trailing space is a third. When a tick is not plain ASCII, show it with a mark, show its code points on the token page, and never resolve a typed ticker to it silently. Rank search results by exact ASCII match first. An indexer that does not apply v1.1 may list 5- and 6-byte lookalikes too; treat those the same way.
 
 ## 6. Do not send to services that inscribe for you
 

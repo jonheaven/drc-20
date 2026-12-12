@@ -2,7 +2,7 @@
 
 **This repository is the specification DRC-20 never had.** DRC-20 (`p: "drc-20"`) is Dogecoin's port of BRC-20: JSON inscriptions that deploy, mint and transfer fungible tokens, with balances computed by an indexer. It has run on mainnet since block 4,609,720. Nobody wrote the rules down, wallets and indexers copied each other, and the copies drifted.
 
-Status: **Draft 0.1.** `spec.md` describes the ledger that exists. `docs/SST.md` is a **proposal** to fix the two-step transfer, and [docs/PROPOSAL.md](docs/PROPOSAL.md) is the short version for indexer operators. The reference code and vectors pass (`npm test`); no production indexer has adopted the proposal.
+Status: **Draft 0.2, DRC-20 v1.1.** `spec.md` describes the ledger that exists, plus the 1–3, 5 and 6 byte tick namespaces (v1.1), which change no existing balance. `docs/SST.md` is a **proposal** to fix the two-step transfer, and [docs/PROPOSAL.md](docs/PROPOSAL.md) is the short version for indexer operators. The reference code and vectors pass (`npm test`); no production indexer has adopted the proposal.
 
 ---
 
@@ -16,7 +16,8 @@ Status: **Draft 0.1.** `spec.md` describes the ledger that exists. `docs/SST.md`
 | Asking "why is sending DRC-20 so painful, and can it be fixed?" | [docs/SST.md](docs/SST.md) |
 | An indexer or marketplace operator deciding whether to apply the one-step `send` | [docs/PROPOSAL.md](docs/PROPOSAL.md) |
 | Posting about it | [docs/ANNOUNCE.md](docs/ANNOUNCE.md) |
-| Coming from BRC-20 | [docs/BRC-20.md](docs/BRC-20.md) |
+| Coming from BRC-20 | [docs/BRC-20.md](docs/BRC-20.md), [docs/ROADMAP.md](docs/ROADMAP.md) |
+| Proposing a rule change (person or AI) | [docs/CHANGE-RULES.md](docs/CHANGE-RULES.md), [AGENTS.md](AGENTS.md) |
 
 ## The problem in one paragraph
 
@@ -34,7 +35,10 @@ Maintainer view, open for discussion.
 ## Layout
 
 ```text
-spec.md                  DRC-20 v1, the deployed rules
+spec.md                  DRC-20 v1.1: the deployed v1 rules plus 1-3, 5, 6 byte ticks
+AGENTS.md                rules AI tools must not get wrong
+docs/CHANGE-RULES.md     the bar any DRC-20 change must clear
+docs/ROADMAP.md          BRC-20 work, taken, adapted or left
 docs/SST.md              single-step transfer for Dogecoin (DRAFT proposal)
 docs/INDEXER-AGREEMENT.md   where implementations differ, state digest, rollout process
 docs/BRC-20.md           mapping and differences

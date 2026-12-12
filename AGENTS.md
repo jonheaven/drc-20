@@ -1,0 +1,30 @@
+# Instructions for AI agents
+
+You are working on, or building against, the DRC-20 specification. Balances computed from these rules belong to real people. Read this before you change a rule, write a validator, build an indexer, or draft a "DRC-20 spec" anywhere else.
+
+## Ground truth
+
+- `spec.md` is the prose. `reference/drc20.mjs` is the executable form. `vectors/conformance.json` decides disputes. `npm test` must pass after every change.
+- v1 is the deployed ledger (wonky-dogeord). v1.1 adds the 1–3, 5 and 6 byte tick namespaces and changes no v1 balance.
+- Before proposing any change, read [docs/CHANGE-RULES.md](docs/CHANGE-RULES.md) and fill in its checklist. A change without vectors and mainnet numbers is not a change.
+
+## Rules you must not get wrong
+
+1. **Ticks.** 4 UTF-8 bytes: any characters. 1–3, 5 or 6 bytes: `A–Z a–z 0–9 -` only. Anything else is not a tick. Length is bytes, not characters. Do not trim. Lowercase to compare.
+2. **Tick keys.** 4-byte keys are zero-padded to 16 bytes. Other lengths are not padded. Do not "simplify" this: padding all lengths merges `abc` with `abc\0`.
+3. **Numbers are strings** with the grammar in spec §4: digits, one dot, `_` after the first digit, at most 18 fraction digits. No sign, exponent, whitespace, hex, `.5` or `5.`. Never `Number()` or `parseFloat`.
+4. **`p` is exactly `drc-20`.** Content type starts with `text/plain` or `application/json`. Body is at least 40 bytes. Any field of the op, including the optional `lim` and `dec`, that is present but not a JSON string (`null` counts as absent) makes the whole inscription not an operation. It does not fall back to a default.
+5. **Transfers are two-step.** Inscribe-transfer locks available balance in the inscription. Only the first move settles; to the fee returns it to the sender. Do not settle on later moves.
+6. **Same-block order is block order.** A batching indexer must still let a mint see a deploy earlier in the same block.
+
+## Things that look like improvements and are not
+
+- Accepting any characters for longer ticks. Lookalike tickers (`DоGI` with a Cyrillic `о`) are already on mainnet.
+- Applying a rule retroactively because "it only adds tokens". It must also write no v1 key; prove it with a `"ledger": "v1"` vector.
+- Copying a Bitcoin BRC-20 feature that needs Taproot, witness signatures or parent/child inscriptions. Dogecoin has no Taproot or witness data, and Doginals indexers share no parent/child index. See [docs/BRC-20.md](docs/BRC-20.md).
+- Encoding an implementation detail (a separator character, a fixed key width) as a protocol rule.
+- Writing that a change is "backwards compatible" without a state digest compared against another indexer.
+
+## When you are unsure
+
+Write a failing vector that shows the case, and stop. Do not pick a behaviour silently.

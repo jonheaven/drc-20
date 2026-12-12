@@ -8,6 +8,7 @@ import {
   parseNum,
   scaled,
   tickKey,
+  tickError,
   applyNew,
   applyTransfer,
   applySend,
@@ -39,12 +40,32 @@ test('number grammar matches bigdecimal as DRC-20 uses it', () => {
   assert.equal(scaled(parseNum('8.5'), 0), null);
 });
 
-test('tick key is lowercase, 4 UTF-8 bytes, zero padded', () => {
-  assert.equal(tickKey('DOGI'), '646f6769' + '0'.repeat(24));
-  assert.equal(tickKey('dogi'), tickKey('DoGi'));
-  assert.equal(tickKey('dog'), null);
-  assert.equal(tickKey('doggo'), null);
-  assert.notEqual(tickKey('ébc'), null); // 3 characters, 4 bytes
+test('v1 tick key is lowercase, 4 UTF-8 bytes, zero padded', () => {
+  assert.equal(tickKey('DOGI', 'v1'), '646f6769' + '0'.repeat(24));
+  assert.equal(tickKey('dogi', 'v1'), tickKey('DoGi', 'v1'));
+  assert.equal(tickKey('dog', 'v1'), null);
+  assert.equal(tickKey('doggo', 'v1'), null);
+  assert.notEqual(tickKey('ébc', 'v1'), null); // 3 characters, 4 bytes
+});
+
+test('v1.1 leaves every 4-byte key exactly as v1 wrote it', () => {
+  for (const t of ['DOGI', 'ébc', 'ðOG', 'DOG|', '\u{1F415}', 'abc\u0000']) {
+    assert.equal(tickKey(t), tickKey(t, 'v1'), JSON.stringify(t));
+  }
+});
+
+test('v1.1 namespaces: 1-3, 5, 6 bytes, A-Z a-z 0-9 and hyphen only, unpadded keys', () => {
+  assert.equal(tickKey('DOG'), '646f67');
+  assert.equal(tickKey('PUPPY'), tickKey('puppy'));
+  assert.equal(tickKey('DRC-20'), '6472632d3230');
+  assert.equal(tickError('DOGECOIN'), 'InvalidTickLen');
+  assert.equal(tickError(''), 'InvalidTickLen');
+  // lookalikes of 4-letter tickers found on mainnet: every one is refused
+  for (const t of ['D\u043eGI', 'D\u03bfGI', 'DOG\u0435', 'D\uff4fGI', 'D\u200bJT', 'BTC\u2800', 'ab|', 'DOGE ', '$DOGI', '\u00f0OGI']) {
+    assert.equal(tickError(t), 'InvalidTickChar', JSON.stringify(t));
+  }
+  // the padded v1 layout would make these one token; they are two
+  assert.notEqual(tickKey('abc'), tickKey('abc\u0000'));
 });
 
 for (const v of vectors.parse) {
@@ -69,7 +90,7 @@ for (const sc of vectors.scenarios) {
     const kv = new Map();
     let n = 0;
     for (const s of sc.steps) {
-      const ctx = { height: s.height ?? 1, txid: `tx${n++}` };
+      const ctx = { height: s.height ?? 1, txid: `tx${n++}`, ledger: sc.ledger };
       const where = `${sc.id} step ${n} (${s.do} ${s.id ?? ''})`;
       if (s.do === 'new') {
         let op = s.op;
@@ -102,14 +123,14 @@ for (const sc of vectors.scenarios) {
     const c = sc.check ?? {};
     for (const [k, [overall, transferable]] of Object.entries(c.balances ?? {})) {
       const [addr, tick] = k.split(':');
-      const b = kv.get(keys.balance(addr, tickKey(tick))) ?? { overall: '0', transferable: '0' };
+      const b = kv.get(keys.balance(addr, tickKey(tick, sc.ledger))) ?? { overall: '0', transferable: '0' };
       assert.deepEqual([b.overall, b.transferable], [overall, transferable], `${sc.id} balance ${k}`);
     }
     for (const [tick, minted] of Object.entries(c.minted ?? {})) {
-      assert.equal(kv.get(keys.token(tickKey(tick))).minted, minted, `${sc.id} minted ${tick}`);
+      assert.equal(kv.get(keys.token(tickKey(tick, sc.ledger))).minted, minted, `${sc.id} minted ${tick}`);
     }
     for (const [tick, count] of Object.entries(c.holders ?? {})) {
-      assert.equal(kv.get(keys.holdersCount(tickKey(tick))) ?? 0, count, `${sc.id} holders ${tick}`);
+      assert.equal(kv.get(keys.holdersCount(tickKey(tick, sc.ledger))) ?? 0, count, `${sc.id} holders ${tick}`);
     }
     if (c.tokenCount !== undefined) assert.equal(kv.get(keys.tokens) ?? 0, c.tokenCount, `${sc.id} token count`);
     assert.ok(typeof stateDump(kv) === 'string');

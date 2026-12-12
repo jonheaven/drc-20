@@ -9,6 +9,7 @@
 
 - `parse[]`: `{ id, contentType, body | bodyHex, expect }`. `expect` is the parsed operation or `null`.
 - `sendParse[]`: `{ id, data, expect }` for the send data (`{"p":"drc-20","op":"send",…}`).
+- `scenarios[].ledger`: `"v1"` runs the strict 4-byte tick rule; absent means v1.1.
 - `scenarios[].steps[]`:
   - `new`: a new inscription lands in an output of its reveal. `body` goes through the parser; `op` skips it. `to` is the holder. Expected `ok`, `err`, `live`.
   - `move`: the first move of a transfer inscription. `to: null` means the sat went to the fee.
@@ -23,4 +24,4 @@ By hand from the rules, then run against `reference/drc20.mjs`. Writing them fir
 
 - Transaction parsing (envelope extraction, sat flow, offset-0 rule) is not in the reference. It is in dogex `wonky_inscription.rs` and `sidelane/satflow.rs`, with tests.
 - No vector covers PUSHDATA2/4 envelope quirks or multi-transaction chains.
-- The reference lowercases ticks with the JavaScript rules; Rust's differ for a few Unicode characters. Use ASCII ticks until a vector pins this down.
+- The reference lowercases ticks with the JavaScript rules; Rust's differ for a few Unicode characters. This only matters in the 4-byte namespace: v1.1 ticks are ASCII. Use ASCII ticks until a vector pins it down.
