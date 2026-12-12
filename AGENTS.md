@@ -11,23 +11,23 @@ You are working on, or building against, the DRC-20 specification. Balances comp
 
 ## Rules you must not get wrong
 
-1. **Ticks.** 4 UTF-8 bytes: any characters. 1–3, 5 or 6 bytes: `A–Z a–z 0–9 -` only. Anything else is not a tick. Length is bytes, not characters. Do not trim. Lowercase to compare.
-2. **Tick keys.** 4-byte keys are zero-padded to 16 bytes. Other lengths are not padded. Do not "simplify" this: padding all lengths merges `abc` with `abc\0`.
+1. **Ticks.** 4 UTF-8 bytes: any characters, from the start. 1–3, 5 or 6 bytes: `A–Z a–z 0–9 -` only, and only in inscriptions at block **6,495,900** or above; below it they go to the separate cursed record (spec §3.4), never the ledger. Anything else is not a tick. Length is bytes, not characters. Do not trim. Lowercase to compare.
+2. **Tick keys.** One key space for every length: lowercase UTF-8 bytes, not padded. Padding merges `abc` with `abc\0`. Cursed keys are a separate space.
 3. **Numbers are strings** with the grammar in spec §4: digits, one dot, `_` after the first digit, at most 18 fraction digits. No sign, exponent, whitespace, hex, `.5` or `5.`. Never `Number()` or `parseFloat`.
 4. **`p` is exactly `drc-20`.** Content type starts with `text/plain` or `application/json`. Body is at least 40 bytes. Any field of the op, including the optional `lim` and `dec`, that is present but not a JSON string (`null` counts as absent) makes the whole inscription not an operation. It does not fall back to a default.
 5. **Transfers are two-step.** Inscribe-transfer locks available balance in the inscription. Only the first move settles; to the fee returns it to the sender. Do not settle on later moves.
 6. **Same-block order is block order.** A batching indexer must still let a mint see a deploy earlier in the same block.
 7. **JSON is serde_json's JSON.** Lone surrogate escapes, numbers that overflow f64, and nesting deeper than 127 make the whole body not an operation, even in ignored fields. Duplicate keys: last wins. `JSON.parse` alone gets all three wrong (spec §2, vectors P-017 to P-025).
-8. **A 4-byte tick and a tick of another length are never the same token**, even if they lowercase to the same letters (the Kelvin sign `K` lowercases to ASCII `k`). Whatever your key scheme, keep them apart (spec §3.2).
+8. **Length is judged as inscribed; the key is the lowercase form.** The Kelvin sign `K` lowercases to ASCII `k`, so after activation the 2-byte `KA` names the 4-byte Kelvin `Ka` token; below activation a `KA` inscription is cursed and does not touch it (spec §3.2, `SC-010`, `SC-012`).
 
 ## Settled decisions (do not reopen without new data)
 
 From [docs/V1.1.md §4](docs/V1.1.md#4-decisions), where the rejected options and the data are:
 
-- **D1:** the new lengths count over **all history**. No cutoff block, recent or future. A proposal to add one must answer [docs/GENESIS-VS-CUTOFF.md](docs/GENESIS-VS-CUTOFF.md) §5 point by point; a start block that voids tokens a public indexer shows is kind C.
-- **D2:** `A–Z a–z 0–9 -` for every length except 4. Known cost: 623 tokens (`㍿`, `ðOGI`, …) that one indexer shows today are not tokens.
+- **D1:** the new lengths activate at block **6,495,900**, the height thedoginalsexplorer went live with. This replaced counting all of history ([docs/GENESIS-VS-CUTOFF.md](docs/GENESIS-VS-CUTOFF.md) keeps that argument). Do not move the height: every indexer must use the same one.
+- **D2:** `A–Z a–z 0–9 -` for every length except 4, from 6,495,900. Asked of thedoginalsexplorer; free to adopt while every post-activation tick is ASCII.
 - **D3:** 4-byte ticks are unchanged: any characters, `|` included. `||||` was always a valid tick and still is.
-- **D4:** new-length keys are unpadded.
+- **D4:** one key space across lengths, unpadded lowercase bytes (as thedoginalsexplorer).
 - **D5:** no holder-count or activity threshold for grandfathering.
 - **D6:** no `self_mint`, no `predeploy`.
 - **D7:** 6 bytes maximum.
@@ -35,6 +35,7 @@ From [docs/V1.1.md §4](docs/V1.1.md#4-decisions), where the rejected options an
 - **D9:** ask other indexers to adopt D2 and D3, so everyone agrees on which tokens exist.
 - **D10:** JSON is what serde_json 1.x accepts by default (rule 7 above).
 - **D11:** v1.1 is the tick rule plus clarifications. Nothing that moves balances.
+- **D12:** new-length operations below activation form a separate, frozen **cursed** record (spec §3.4). Never merge it into the ledger, and never let it reserve a tick.
 
 ## Things that look like improvements and are not
 

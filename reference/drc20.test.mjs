@@ -9,6 +9,8 @@ import {
   scaled,
   tickKey,
   tickError,
+  ACTIVATION_HEIGHT,
+  CURSED,
   applyNew,
   applyTransfer,
   applySend,
@@ -48,10 +50,25 @@ test('v1 tick key is lowercase, 4 UTF-8 bytes, zero padded', () => {
   assert.notEqual(tickKey('ébc', 'v1'), null); // 3 characters, 4 bytes
 });
 
-test('v1.1 leaves every 4-byte key exactly as v1 wrote it', () => {
-  for (const t of ['DOGI', 'ébc', 'ðOG', 'DOG|', '\u{1F415}', 'abc\u0000']) {
-    assert.equal(tickKey(t), tickKey(t, 'v1'), JSON.stringify(t));
+test('v1.1 groups 4-byte ticks as v1 does (one token per lowercase form)', () => {
+  for (const [x, y] of [['DOGI', 'dogi'], ['ÉBC', 'ébc'], ['ÐOG', 'ðOG']]) {
+    assert.equal(tickKey(x), tickKey(y), x + ' ' + y);
+    assert.equal(tickKey(x, 'v1'), tickKey(y, 'v1'), x + ' ' + y);
   }
+  assert.notEqual(tickKey('DOGI'), tickKey('DOGE'));
+  // the one difference: v1's padding merges ticks that differ only by trailing NULs after lowercasing
+  assert.equal(tickKey('\u212Aa\u0000', 'v1') === null, true); // 5 bytes: not a v1 tick
+  assert.equal(tickKey('ka\u0000\u0000', 'v1'), tickKey('\u212Aa', 'v1'));
+  assert.notEqual(tickKey('ka\u0000\u0000'), tickKey('\u212Aa'));
+});
+
+test('activation height: other lengths are ignored below it, judged by inscribed length', () => {
+  assert.equal(tickError('PUPPY', 'v1.1', ACTIVATION_HEIGHT - 1), 'NotActivated');
+  assert.equal(tickError('PUPPY', 'v1.1', ACTIVATION_HEIGHT), null);
+  assert.equal(tickError('DOGI', 'v1.1', 1), null);
+  assert.equal(tickError('\u212Aa', 'v1.1', 1), null); // 4 bytes as inscribed
+  assert.equal(tickError('KA', 'v1.1', ACTIVATION_HEIGHT - 1), 'NotActivated');
+  assert.equal(tickKey('KA'), tickKey('\u212Aa')); // one namespace after activation
 });
 
 test('v1.1 namespaces: 1-3, 5, 6 bytes, A-Z a-z 0-9 and hyphen only, unpadded keys', () => {
@@ -64,7 +81,7 @@ test('v1.1 namespaces: 1-3, 5, 6 bytes, A-Z a-z 0-9 and hyphen only, unpadded ke
   for (const t of ['D\u043eGI', 'D\u03bfGI', 'DOG\u0435', 'D\uff4fGI', 'D\u200bJT', 'BTC\u2800', 'ab|', 'DOGE ', '$DOGI', '\u00f0OGI']) {
     assert.equal(tickError(t), 'InvalidTickChar', JSON.stringify(t));
   }
-  // the padded v1 layout would make these one token; they are two
+  // two different strings, two tokens
   assert.notEqual(tickKey('abc'), tickKey('abc\u0000'));
 });
 
@@ -109,6 +126,7 @@ for (const sc of vectors.scenarios) {
         if (s.expect.ok !== undefined) assert.equal(r.ok, s.expect.ok, `${where}: ${r.err}`);
         if (s.expect.err !== undefined) assert.equal(r.err, s.expect.err, where);
         if (s.expect.live !== undefined) assert.equal(live, s.expect.live, where);
+        assert.equal(r.cursed ?? false, s.expect.cursed ?? false, `${where} cursed`);
       } else if (s.do === 'move') {
         const settled = applyTransfer(kv, ctx, s.id, s.from, s.to);
         assert.equal(settled, s.expect.settled, where);
@@ -133,6 +151,23 @@ for (const sc of vectors.scenarios) {
       assert.equal(kv.get(keys.holdersCount(tickKey(tick, sc.ledger))) ?? 0, count, `${sc.id} holders ${tick}`);
     }
     if (c.tokenCount !== undefined) assert.equal(kv.get(keys.tokens) ?? 0, c.tokenCount, `${sc.id} token count`);
+    if (c.cursedTokenCount !== undefined) assert.equal(kv.get(keys.cursedTokens) ?? 0, c.cursedTokenCount, `${sc.id} cursed token count`);
+    const ck = (tick) => CURSED + Buffer.from(tick.toLowerCase(), 'utf8').toString('hex');
+    for (const [k, [overall, transferable]] of Object.entries(c.cursed?.balances ?? {})) {
+      const [addr, tick] = k.split(':');
+      const b = kv.get(keys.balance(addr, ck(tick))) ?? { overall: '0', transferable: '0' };
+      assert.deepEqual([b.overall, b.transferable], [overall, transferable], `${sc.id} cursed balance ${k}`);
+    }
+    for (const [tick, minted] of Object.entries(c.cursed?.minted ?? {})) {
+      assert.equal(kv.get(keys.token(ck(tick))).minted, minted, `${sc.id} cursed minted ${tick}`);
+    }
+    for (const [tick, count] of Object.entries(c.cursed?.holders ?? {})) {
+      assert.equal(kv.get(keys.holdersCount(ck(tick))) ?? 0, count, `${sc.id} cursed holders ${tick}`);
+    }
+    if (c.cursedTokenCount) {
+      assert.ok(!stateDump(kv).includes(CURSED), `${sc.id} live dump has no cursed keys`);
+      assert.ok(stateDump(kv, { cursed: true }).includes(CURSED), `${sc.id} cursed dump`);
+    }
     assert.ok(typeof stateDump(kv) === 'string');
   });
 }

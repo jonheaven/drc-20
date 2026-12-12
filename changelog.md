@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 (draft): activation height and cursed tokens
+
+- **Activation height 6,495,900** for 1–3, 5 and 6 byte ticks, the height thedoginalsexplorer.com went live with. Replaces "all of history" (0.2.0). New refusal `NotActivated`. 4-byte ticks count from the start, unchanged.
+- **One key space across lengths**: every tick keys by its lowercase bytes, unpadded, as thedoginalsexplorer's canonical tick. After activation `KA` names the 4-byte Kelvin `Ka` token; validity is judged by the length as inscribed. Replaces "never the same token" (0.2.0). The one 4-byte difference from v1: ticks that differ only by trailing NULs after lowercasing.
+- **Cursed tokens** (spec §3.4): new-length operations below activation are kept as a separate record, any characters, frozen at activation, never in the ledger and reserving no tick. Ordinals' cursed inscriptions are the model.
+- Still asked of thedoginalsexplorer: the `A–Z a–z 0–9 -` charset from 6,495,900, and keeping 4-byte ticks that contain `|`.
+- Vectors `SC-008` to `SC-010` moved past activation, `SC-010` now expects one Kelvin token, new `SC-012` (activation and the cursed record). 48 tests.
+- `docs/GENESIS-VS-CUTOFF.md` kept as the record of the argument for history, marked superseded.
+
 ## 0.2.0 (draft): DRC-20 v1.1
 
 - **1–3, 5 and 6 byte ticks** in `A–Z a–z 0–9 -`, applied to all history. No v1 balance changes: every v1 indexer refuses them, and their keys cannot collide with v1 keys. 4-byte ticks are unchanged and still allow any characters.

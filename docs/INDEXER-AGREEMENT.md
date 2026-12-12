@@ -82,7 +82,7 @@ Any change to what counts as a valid operation, including `send`, follows this o
 
 A change that makes old indexers **ignore** (a new op) is much safer than one that makes them **misread** (an old op with new meaning). Design for ignore.
 
-One exception to the activation height: a **namespace-disjoint** change (operations every v1 indexer refuses, written to keys v1 never writes) may apply to all history. v1.1 ticks are the only such change so far. The three proofs are in [CHANGE-RULES.md §2](CHANGE-RULES.md#2-the-three-kinds-of-change).
+One exception to the activation height: a **namespace-disjoint** change (operations every v1 indexer refuses, written to keys v1 never writes) may apply to all history. v1.1 ticks were proposed that way, then activated at block 6,495,900 to match thedoginalsexplorer, with earlier operations kept as a cursed record. The three proofs are in [CHANGE-RULES.md §2](CHANGE-RULES.md#2-the-three-kinds-of-change).
 
 ## 5. Where this stack stands
 

@@ -1,6 +1,6 @@
 {
   "name": "drc-20-spec",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "DRC-20: the fungible token standard of Dogecoin Doginals. Canonical public spec, reference ledger and conformance vectors.",

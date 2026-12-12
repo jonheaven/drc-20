@@ -20,7 +20,7 @@ DRC-20 had only layers 1 and 4, and layer 4 was never written down. This reposit
 | `"p": "brc-20"` | `"p": "drc-20"` |
 | Ordinals inscription, witness envelope | Doginals inscription, `scriptSig` of input 0 (wonky envelope) |
 | `deploy` / `mint` / `transfer`, JSON strings | Same |
-| Tick: 4 bytes any; 5 bytes only with `self_mint`; 6 bytes `[A-Za-z0-9-]` after pre-deploy, from block 912,690 | 4 bytes any; 1–3, 5, 6 bytes `[A-Za-z0-9-]`, public mint, from genesis (v1.1). See §4 |
+| Tick: 4 bytes any; 5 bytes only with `self_mint`; 6 bytes `[A-Za-z0-9-]` after pre-deploy, from block 912,690 | 4 bytes any; 1–3, 5, 6 bytes `[A-Za-z0-9-]`, public mint, from block 6,495,900 (v1.1); earlier ones are cursed. See §4 |
 | `dec` default 18, max 18 | Same |
 | `max` ≤ 2⁶⁴−1 before scaling | Same |
 | Overall / available / transferable | Same |
@@ -60,8 +60,8 @@ How BRC-20 went past 4-byte ticks, from the proposals themselves:
 | Lengths beyond 4 | 5, 6 | 1–3, 5, 6 | 1–3 and 5–6 byte deploys exist on Dogecoin and are tokens on at least one serving indexer |
 | Charset for new lengths | 6-byte: `[A-Za-z0-9-]` | `[A-Za-z0-9-]` for every new length | Keeps 4-letter tickers safe from lookalikes ([spec §3.1](../spec.md#31-why-the-v11-charset)) |
 | Who may mint | 5-byte: deployer only | anyone | Doginals indexers share no parent/child index, so `self_mint` cannot be checked the same way everywhere |
-| Snipe protection | 6-byte: `predeploy` + 3 blocks | none | Applies to all history, where there is no mempool to protect. New deploys race as 4-byte ones always have |
-| Activation | a height per namespace | all history | Namespace-disjoint, so no existing balance can change ([CHANGE-RULES.md §2](CHANGE-RULES.md#2-the-three-kinds-of-change)) |
+| Snipe protection | 6-byte: `predeploy` + 3 blocks | none | The height was live before it could be specified. New deploys race as 4-byte ones always have; `predeploy` can come later with its own height |
+| Activation | a height per namespace | 6,495,900 for every new length; earlier operations kept as a frozen cursed record (spec §3.4), as Ordinals kept cursed inscriptions | Matches thedoginalsexplorer, so the two indexers keep one ledger |
 
 ## 5. Single-step transfer, one line each
 

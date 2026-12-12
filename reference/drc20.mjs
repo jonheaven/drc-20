@@ -23,6 +23,8 @@ export const TICK_BYTES = 4; // the v1 namespace: any 4 UTF-8 bytes
 export const TICK_MAX_BYTES = 6; // v1.1: 1-3, 5 and 6 byte namespaces
 export const TICK_CHARSET = /^[A-Za-z0-9-]+$/; // v1.1 namespaces only (BRC-20's 6-byte charset)
 export const LEDGER = 'v1.1'; // default rules; pass ctx.ledger = 'v1' for the 4-byte-only ledger
+export const CURSED = 'cursed:'; // key prefix of the cursed record: new-length ticks inscribed below activation
+export const ACTIVATION_HEIGHT = 6_495_900; // v1.1: 1-3, 5 and 6 byte ticks count only in inscriptions at or above this height
 export const MIN_BODY_BYTES = 40;
 export const U128_MAX = (1n << 128n) - 1n;
 export const U64_MAX = (1n << 64n) - 1n;
@@ -152,26 +154,32 @@ const toHex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).
 /**
  * Why a tick is refused under a ledger, or null if it is valid (spec §3).
  *   v1   : exactly 4 UTF-8 bytes, any characters.
- *   v1.1 : v1, plus 1-3, 5 or 6 bytes drawn only from A-Z a-z 0-9 and '-'.
+ *   v1.1 : v1, plus 1-3, 5 or 6 bytes drawn only from A-Z a-z 0-9 and '-', in an inscription at
+ *          height >= ACTIVATION_HEIGHT. The length is the tick's length as inscribed, never the
+ *          length of its lowercase form. height defaults to "after activation" for direct calls.
  */
-export function tickError(tick, ledger = LEDGER) {
+export function tickError(tick, ledger = LEDGER, height = Infinity) {
   if (typeof tick !== 'string') return 'InvalidTickLen';
   const n = new TextEncoder().encode(tick).length;
   if (n === TICK_BYTES) return null;
   if (ledger === 'v1' || n < 1 || n > TICK_MAX_BYTES) return 'InvalidTickLen';
+  if (height < ACTIVATION_HEIGHT) return 'NotActivated';
   return TICK_CHARSET.test(tick) ? null : 'InvalidTickChar';
 }
 
 /**
  * Ledger key of a tick, or null if the tick is invalid.
- * 4-byte ticks: lowercased bytes zero-padded to 16 bytes, hex (32 hex chars, unchanged from v1).
- * Other lengths (v1.1): lowercased bytes, hex, NOT padded (2-12 hex chars). Padding them would
- * collide `abc` with the valid 4-byte tick `abc\u0000`; the length of the key keeps the two apart.
+ * v1   : lowercased bytes zero-padded to 16 bytes, hex (wonky-dogeord's key).
+ * v1.1 : lowercased bytes, hex, NOT padded, for every length: ONE namespace across lengths
+ *        (as thedoginalsexplorer). The 4-byte tick Kelvin-sign + a lowercases to "ka", so after
+ *        activation a 2-byte "KA" deploy is a duplicate and a "KA" mint mints that token. `abc` and
+ *        the 4-byte `abc\u0000` stay two tokens. Groups the same 4-byte ticks as v1, except ticks
+ *        that differ only by trailing NULs after lowercasing (v1's padding merges them).
  */
-export function tickKey(tick, ledger = LEDGER) {
-  if (tickError(tick, ledger)) return null;
+export function tickKey(tick, ledger = LEDGER, height = Infinity) {
+  if (tickError(tick, ledger, height)) return null;
   const low = new TextEncoder().encode(tick.toLowerCase());
-  if (new TextEncoder().encode(tick).length !== TICK_BYTES) return toHex(low);
+  if (ledger !== 'v1') return toHex(low);
   if (low.length > TICK_BYTES * 4) return null;
   const buf = new Uint8Array(TICK_BYTES * 4);
   buf.set(low);
@@ -191,7 +199,8 @@ export const keys = {
   inscribeTransfer: (id) => `x|${id}`,
   receipt: (id) => `i|${id}`,
   holdersCount: (tk) => `hc|${tk}`,
-  tokens: 's|tokens'
+  tokens: 's|tokens',
+  cursedTokens: 's|cursed-tokens'
 };
 
 const bump = (kv, k, d) => kv.set(k, (kv.get(k) ?? 0) + d);
@@ -221,6 +230,20 @@ const refuse = (name) => {
   throw new Refuse(name);
 };
 
+/**
+ * Key of the token an operation names, and whether it is cursed (spec §3.4).
+ * A 1-3, 5 or 6 byte tick below activation is not refused outright: it goes to the cursed record,
+ * keyed CURSED + lowercase bytes, any characters. Cursed keys never meet live ones.
+ */
+function resolveTick(tick, ctx) {
+  const err = tickError(tick, ctx.ledger, ctx.height);
+  if (err === 'NotActivated') return { tk: CURSED + toHex(new TextEncoder().encode(tick.toLowerCase())), cursed: true };
+  if (err) refuse(err);
+  const tk = tickKey(tick, ctx.ledger, ctx.height);
+  if (!tk) refuse('InvalidTickLen');
+  return { tk, cursed: false };
+}
+
 function amountOf(token, amt) {
   const a = parseNum(amt);
   if (!a) refuse('InvalidNum');
@@ -233,8 +256,7 @@ function amountOf(token, amt) {
 // ---------------------------------------------------------------------------
 
 function deploy(kv, ctx, id, to, op) {
-  const tk = tickKey(op.tick, ctx.ledger);
-  if (!tk) refuse(tickError(op.tick, ctx.ledger) ?? 'InvalidTickLen');
+  const { tk, cursed } = resolveTick(op.tick, ctx);
   if (getToken(kv, tk)) refuse('DuplicateTick');
   const d = parseNum(op.dec ?? String(MAX_DECIMAL_WIDTH));
   if (!d) refuse('InvalidNum');
@@ -262,15 +284,15 @@ function deploy(kv, ctx, id, to, op) {
     minted: '0',
     deploy_by: to,
     deployed_height: ctx.height,
-    latest_mint_height: ctx.height
+    latest_mint_height: ctx.height,
+    ...(cursed ? { cursed: true } : {})
   });
-  bump(kv, keys.tokens, 1);
+  bump(kv, cursed ? keys.cursedTokens : keys.tokens, 1);
   return null;
 }
 
 function mint(kv, ctx, to, op) {
-  const tk = tickKey(op.tick, ctx.ledger);
-  if (!tk) refuse(tickError(op.tick, ctx.ledger) ?? 'InvalidTickLen');
+  const { tk } = resolveTick(op.tick, ctx);
   const t = getToken(kv, tk);
   if (!t) refuse('TickNotFound');
   let a = amountOf(t, op.amt);
@@ -293,8 +315,7 @@ function mint(kv, ctx, to, op) {
 }
 
 function inscribeTransfer(kv, ctx, id, to, op) {
-  const tk = tickKey(op.tick, ctx.ledger);
-  if (!tk) refuse(tickError(op.tick, ctx.ledger) ?? 'InvalidTickLen');
+  const { tk } = resolveTick(op.tick, ctx);
   const t = getToken(kv, tk);
   if (!t) refuse('TickNotFound');
   const a = amountOf(t, op.amt);
@@ -306,7 +327,7 @@ function inscribeTransfer(kv, ctx, id, to, op) {
   if (overall - transferable < a) refuse('InsufficientBalance');
   b.transferable = (transferable + a).toString();
   kv.set(keys.balance(to, tk), b);
-  const info = { tick: t.tick, amt: a.toString() };
+  const info = { tick: t.tick, tk, amt: a.toString() };
   kv.set(keys.transferable(to, tk, id), info);
   kv.set(keys.inscribeTransfer(id), info);
   return a;
@@ -334,7 +355,8 @@ export function applyNew(kv, ctx, id, op, to) {
     to,
     amount: amount === null ? null : amount.toString(),
     ok: err === null,
-    err
+    err,
+    ...(tickError(op.tick, ctx.ledger, ctx.height) === 'NotActivated' ? { cursed: true } : {})
   });
   return err === null && op.op === 'transfer';
 }
@@ -346,8 +368,10 @@ export function applyNew(kv, ctx, id, op, to) {
 export function applyTransfer(kv, ctx, id, from, to) {
   const info = kv.get(keys.inscribeTransfer(id));
   if (!info) return false;
-  const tk = tickKey(info.tick, ctx.ledger);
+  const tk = info.tk ?? tickKey(info.tick, ctx.ledger);
   if (!tk) return false;
+  // the cursed record is frozen at activation: a cursed transfer inscription moved at or above it settles nothing
+  if (tk.startsWith(CURSED) && ctx.height >= ACTIVATION_HEIGHT) return false;
   let amount = null;
   let err = null;
   try {
@@ -441,8 +465,8 @@ export function applySend(kv, ctx, { from, to, tick, amt, id }) {
   try {
     if (!from || !to) refuse('NoParty');
     if (from === to) refuse('SelfSend');
-    const tk = tickKey(tick, ctx.ledger);
-    if (!tk) refuse(tickError(tick, ctx.ledger) ?? 'InvalidTickLen');
+    const tk = tickKey(tick, ctx.ledger, ctx.height);
+    if (!tk) refuse(tickError(tick, ctx.ledger, ctx.height) ?? 'InvalidTickLen');
     const t = getToken(kv, tk);
     if (!t) refuse('TickNotFound');
     const a = amountOf(t, amt);
@@ -488,10 +512,15 @@ export function applySend(kv, ctx, { from, to, tick, amt, id }) {
 /** Consensus key prefixes folded into the digest; receipts and counters are not. */
 export const DIGEST_PREFIXES = ['t|', 'b|', 'h|', 'tl|', 'x|'];
 
-/** Canonical, sorted dump of the consensus keys. Two indexers agree iff their dumps are equal. */
-export function stateDump(kv) {
+/**
+ * Canonical, sorted dump of the consensus keys. Two indexers agree iff their dumps are equal.
+ * The live ledger by default; { cursed: true } dumps the cursed record instead.
+ */
+export function stateDump(kv, { cursed = false } = {}) {
+  const isCursed = (k, v) => k.includes(`|${CURSED}`) || (k.startsWith('x|') && String(v?.tk ?? '').startsWith(CURSED));
   return [...kv.entries()]
     .filter(([k]) => DIGEST_PREFIXES.some((p) => k.startsWith(p)))
+    .filter(([k, v]) => isCursed(k, v) === cursed)
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([k, v]) => `${k}=${JSON.stringify(v, Object.keys(v ?? {}).sort())}`)
     .join('\n');

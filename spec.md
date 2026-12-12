@@ -1,6 +1,6 @@
 # DRC-20 v1.1 — specification
 
-**Status:** Draft 0.2. v1 is the ledger that already exists on Dogecoin mainnet, written down for the first time. v1.1 adds the 1–3, 5 and 6 byte tick namespaces ([§3](#3-ticks)) and changes no v1 balance.
+**Status:** Draft 0.3. v1 is the ledger that already exists on Dogecoin mainnet, written down for the first time. v1.1 adds 1–3, 5 and 6 byte ticks from **activation height 6,495,900** ([§3](#3-ticks)), the height thedoginalsexplorer.com activated them at.
 **Marker:** `"p": "drc-20"` · **Carrier:** Doginals inscriptions · **First deploy:** block 4,609,720
 **Normative words:** MUST, MUST NOT, SHOULD, MAY as in RFC 2119.
 
@@ -8,7 +8,7 @@ DRC-20 was never specified. It was a port of Domo's BRC-20 experiment ([§12](#1
 
 If this document and wonky-dogeord disagree, that is a bug in this document. File an issue with a transaction.
 
-v1.1 changes no v1 balance: it only recognises ticks that every v1 indexer ignores ([§3.3](#33-why-v11-is-safe-to-apply-to-all-history)). Proposals that would change behaviour live in [docs/SST.md](docs/SST.md) and are marked DRAFT. Every change to this document must clear [docs/CHANGE-RULES.md](docs/CHANGE-RULES.md).
+v1.1 changes no v1 balance below the activation height ([§3.3](#33-activation-height-6495900)). Proposals that would change behaviour live in [docs/SST.md](docs/SST.md) and are marked DRAFT. Every change to this document must clear [docs/CHANGE-RULES.md](docs/CHANGE-RULES.md).
 
 ---
 
@@ -47,35 +47,51 @@ The holder of a new inscription is the address of the output that receives it. B
 
 Length is counted in **UTF-8 bytes** of the `tick` string exactly as inscribed, with no trimming or normalisation.
 
-| Tick length | Characters allowed | Since | Ledger key |
+| Tick length | Characters allowed | Valid in inscriptions at height | Ledger key (v1.1) |
 | --- | --- | --- | --- |
-| **4 bytes** | any UTF-8 (`ébc`, `DOG\|`, `ðOG` and an emoji all count) | v1 | lowercased bytes, zero-padded to 16 bytes, hex (32 hex digits) |
-| **1–3, 5 or 6 bytes** | `A–Z`, `a–z`, `0–9` and `-` only | v1.1 | lowercased bytes, hex, **not** padded (2–12 hex digits) |
+| **4 bytes** | any UTF-8 (`ébc`, `DOG\|`, `ðOG` and an emoji all count) | any (v1) | lowercased bytes, hex |
+| **1–3, 5 or 6 bytes** | `A–Z`, `a–z`, `0–9` and `-` only | **≥ 6,495,900** | lowercased bytes, hex |
 | 0 or 7+ bytes | not a tick | — | — |
+
+One key space for every length: a tick's key is its lowercased UTF-8 bytes, not padded. (The v1 ledger zero-pads 4-byte keys to 16 bytes; that groups 4-byte ticks the same way except ticks that differ only in trailing NULs after lowercasing, see [§3.2](#32-one-namespace-across-lengths).)
 
 Ticks compare lowercased. The first valid `deploy` of a tick is the only one: `DOGI`, `dogi` and `DoGi` are one token, and so are `PUPPY` and `puppy`. A refused deploy reserves nothing.
 
-A tick of a v1.1 length with any other character is refused with `InvalidTickChar`. A tick of length 0 or more than 6 bytes, and under the v1 ledger any tick that is not 4 bytes, is refused with `InvalidTickLen`.
+A deploy, mint or transfer naming a 1–3, 5 or 6 byte tick in an inscription below height 6,495,900 is refused with `NotActivated` and reserves nothing; the first valid deploy at or above it wins. A tick of a v1.1 length with any other character is refused with `InvalidTickChar`. A tick of length 0 or more than 6 bytes, and under the v1 ledger any tick that is not 4 bytes, is refused with `InvalidTickLen`. Vector `SC-012`.
 
 ### 3.1 Why the v1.1 charset
 
 In v1 the length rule was also an anti-spoofing rule. `DOGI` uses all four bytes, so any lookalike (`DоGI` with a Cyrillic `о`, `DOGI` plus a zero-width space, a fullwidth `ｏ`) is 5 or 6 bytes long and was never a token. Accepting any bytes at 5 and 6 would undo that for every 4-letter ticker. Mainnet already holds such deploys: among the 100 most-held ticks of each length on thedoginalsexplorer.com (12 Dec 2026), more than half use characters outside `A–Z a–z 0–9 -`, including `DоGI`, `DοGI`, `DOGе`, `PEPе`, `ELоN`, `DｏGI`, `DJT` with a zero-width space after the `D`, and `BTC` followed by a braille blank. The charset is BRC-20's 6-byte charset ([docs/BRC-20.md](docs/BRC-20.md#4-tick-namespaces)). Vectors `SC-008` to `SC-011`.
 
-### 3.2 Why the keys are not padded
+**Open with thedoginalsexplorer (12 Dec 2026):** its spec allows any character except `|` at the new lengths. This repository asks it to adopt the charset **from 6,495,900**. At the time of writing every tick deployed at or above that height (`KABOSU`, `CHEEMS`, `BILLY`) passes the charset, so adopting it now changes no balance; after the first lookalike deploy it would.
 
-Padding `abc` to 16 bytes gives the same key as the valid 4-byte tick `abc\u0000` (NUL is one UTF-8 byte and legal in JSON). Unpadded keys for the new lengths cannot collide with 32-digit v1 keys. Vector `SC-010`.
+### 3.2 One namespace across lengths
 
-The rule behind it: **a 4-byte tick and a tick of any other length are never the same token**, even when they lowercase to the same letters. The one character that makes this matter is the Kelvin sign `K` (U+212A, 3 bytes), which lowercases to ASCII `k`: the 4-byte tick `Ka` folds to `ka`, which is also a valid 2-byte tick. Any key scheme an indexer uses (canonical strings, hex, a separate table) must keep the two apart. Otherwise whichever was deployed first would erase the other, and a v1 token could disappear.
+Ticks of every length share one key space, as on thedoginalsexplorer.com. Length is judged **as inscribed**; the key is the lowercase form.
 
-### 3.3 Why v1.1 is safe to apply to all history
+- The Kelvin sign `K` (U+212A, 3 bytes) lowercases to ASCII `k`, so the 4-byte tick `Ka` has the key of the 2-byte tick `KA`. The 4-byte token was deployed first (it is valid from the start), so after activation a `KA` deploy is a duplicate and a `KA` mint or transfer moves the 4-byte token. Below activation a `KA` inscription is refused for its inscribed length, even though its key exists. Vectors `SC-010`, `SC-012`.
+- Keys are not padded, so `abc` (3 bytes) and `abc\u0000` (4 bytes) are two tokens.
+- v1 zero-pads 4-byte keys to 16 bytes, which merges two 4-byte ticks that differ only in trailing NULs after lowercasing (`ka\u0000\u0000` and Kelvin `Ka`). v1.1 keeps them apart, as thedoginalsexplorer does. This is the one way the v1.1 4-byte ledger can differ from v1; no such pair has been checked for on mainnet.
 
-v1.1 is applied from the first inscription, with no activation height. That is allowed only because it is **namespace-disjoint** ([docs/CHANGE-RULES.md](docs/CHANGE-RULES.md#2-the-three-kinds-of-change)):
+### 3.3 Activation height 6,495,900
 
-- every v1 indexer refuses every v1.1 tick, so no v1 operation changes meaning (`SC-011`);
-- v1.1 writes no key that v1 writes, so every 4-byte token, balance, holder and live transfer inscription is identical under both;
-- a v1.1 ledger digest restricted to 32-digit tick keys equals the v1 digest.
+The new lengths count only in inscriptions at block **6,495,900** or above. Earlier deploys, mints and transfers at those lengths are ignored, whatever they were called on any indexer before.
 
-Deploys at the new lengths were inscribed in public, on the same first-come rules as every 4-byte tick. Counting them rewards the people who inscribed them and takes nothing from anyone who held a v1 token. A cutoff block, an activity threshold and other alternatives were considered and rejected ([docs/GENESIS-VS-CUTOFF.md](docs/GENESIS-VS-CUTOFF.md)). The comparison with the wonky era, the effects on each participant and the decision log are in [docs/V1.1.md](docs/V1.1.md).
+- Below the height, the v1.1 ledger is the v1 ledger (apart from the trailing-NUL case in §3.2): every v1 indexer refuses every v1.1 tick (`SC-011`).
+- At and above it, a deploy at a new length whose key a 4-byte token already holds is a duplicate (`SC-010`).
+
+This repository first proposed counting all of history. thedoginalsexplorer.com, the indexer that showed these tokens, chose an activation height instead and went live at 6,495,900. Two indexers disagreeing about which token a tick names is worse than either rule, so v1.1 follows the height. The argument for history is kept in [docs/GENESIS-VS-CUTOFF.md](docs/GENESIS-VS-CUTOFF.md) as the record of the decision.
+
+### 3.4 Cursed tokens: the record below activation
+
+Operations at the new lengths below 6,495,900 are not part of the ledger, but they happened on chain. An indexer SHOULD keep them as a separate **cursed** record, the way Ordinals kept inscriptions its early rules did not recognise:
+
+- The cursed record applies the normal DRC-20 rules (§4–§7) to every deploy, mint and transfer of a 1–3, 5 or 6 byte tick inscribed below 6,495,900, with **any characters** (the charset is a rule of the live ledger).
+- Its keys are separate (`cursed:` + lowercase bytes in the reference). A cursed token reserves no tick in the live ledger, and no live operation reads or writes cursed state. 4-byte ticks are never cursed.
+- It is **frozen at activation**. No operation at or above 6,495,900 changes it; a cursed transfer inscription moved at or above it settles nothing.
+- Explorers and markets that show it MUST label it as cursed and MUST NOT list a cursed token as the token its tick names. Its digest is computed separately (`stateDump(kv, { cursed: true })`).
+
+Vector `SC-012`. The comparison with the wonky era, the effects on each participant and the decision log are in [docs/V1.1.md](docs/V1.1.md).
 
 > Many descriptions of DRC-20 in the wild say "1–4 characters". They never matched the deployed ledger, and they do not match v1.1 either: `ébc` (4 bytes) is a token, `DÖG` (4 bytes) is a token, `DÖ` (3 bytes, not ASCII) is not. See [docs/INDEXER-AGREEMENT.md](docs/INDEXER-AGREEMENT.md).
 
@@ -163,11 +179,11 @@ These are not bugs in the spec. They are what the deployed ledger does, and wall
 5. **Lock-then-sell atomicity is a feature.** A live transfer inscription is a UTXO that carries a balance, so a marketplace can sell it with a partial-signature PSBT and settle DOGE for tokens atomically. Any change to transfers must keep this working ([docs/SST.md §8](docs/SST.md#8-what-must-not-break)).
 6. **Parser differences are balance differences.** An inscription that one indexer reads as a mint and another ignores is a token that exists on one market and not the other. The JSON rules in [§2](#2-recognising-an-operation) item 4 and the vectors exist so that this cannot happen between conformant indexers.
 7. **The reveal envelope is not signed.** Inscription data sits in the scriptSig, outside what the ECDSA signature covers, unless the lock commits to it ([docs/BRC-20.md §3](docs/BRC-20.md#3-what-the-chain-changes)). A relayer who sees an unbound deploy or mint in the mempool can rewrite its tick or amount and rebroadcast. Wallets MUST use a committed lock for new operations, deploys especially: a lock script that commits to the inscription data (for example by checking its hash), so that changing the data invalidates the spend.
-8. **Lookalikes across lengths.** A 4-byte tick can look like or fold to a shorter ASCII tick: `DОG` with a Cyrillic `О`, `DOG ` with a space, and `Ka` with the Kelvin sign, which lowercases to the same letters as the 2-byte `ka`. They are separate tokens by [§3.2](#32-why-the-keys-are-not-padded) (vector `SC-010`), and wallets mark them ([docs/WALLETS.md §5b](docs/WALLETS.md#5b-show-lookalike-ticks-as-lookalikes)).
+8. **Lookalikes across lengths.** A 4-byte tick can look like or fold to a shorter ASCII tick: `DОG` with a Cyrillic `О`, `DOG ` with a space, and `Ka` with the Kelvin sign, which lowercases to the same letters as the 2-byte `ka`. The new-length charset keeps the 1–3, 5 and 6 byte namespaces ASCII; a 4-byte lookalike such as Kelvin `Ka` shares its key with `KA` and is the earlier token ([§3.2](#32-one-namespace-across-lengths), vector `SC-010`). Wallets mark lookalikes ([docs/WALLETS.md §5b](docs/WALLETS.md#5b-show-lookalike-ticks-as-lookalikes)).
 
 ## 10. Differences from BRC-20
 
-Same JSON, same three ops, same available/transferable model. Not the same ledger rules in every detail: Bitcoin-side rules (cursed and jubilee inscriptions, 5-byte self-mint, 6-byte pre-deploy, `OP_RETURN` burns, programmable-module hooks) do not exist on Dogecoin. DRC-20 v1.1 shares BRC-20's 6-byte charset but applies it to 1–3 and 5 byte ticks too, from genesis. See [docs/BRC-20.md](docs/BRC-20.md).
+Same JSON, same three ops, same available/transferable model. Not the same ledger rules in every detail: Bitcoin-side rules (cursed and jubilee inscriptions, 5-byte self-mint, 6-byte pre-deploy, `OP_RETURN` burns, programmable-module hooks) do not exist on Dogecoin. DRC-20 v1.1 shares BRC-20's 6-byte charset but applies it to 1–3 and 5 byte ticks too, from block 6,495,900, and keeps earlier operations as a cursed record (§3.4). See [docs/BRC-20.md](docs/BRC-20.md).
 
 ## 11. Conformance
 

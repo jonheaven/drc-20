@@ -12,7 +12,7 @@ Status: **Draft 0.2, DRC-20 v1.1.** `spec.md` describes the ledger that exists, 
 | --- | --- |
 | Wanting the rules | [spec.md](spec.md) |
 | Wanting to know what v1.1 changes and why | [docs/V1.1.md](docs/V1.1.md) |
-| Asking why history counts instead of a start block | [docs/GENESIS-VS-CUTOFF.md](docs/GENESIS-VS-CUTOFF.md) |
+| Asking why the new lengths start at 6,495,900, and what "cursed" means | [spec §3.3–3.4](spec.md#33-activation-height-6495900), [docs/GENESIS-VS-CUTOFF.md](docs/GENESIS-VS-CUTOFF.md) (the argument for history, superseded) |
 | Building or fixing an indexer | [spec.md](spec.md), [CONFORMANCE.md](CONFORMANCE.md), [docs/INDEXER-AGREEMENT.md](docs/INDEXER-AGREEMENT.md), `reference/`, `vectors/` |
 | Building a wallet | [docs/WALLETS.md](docs/WALLETS.md) |
 | Asking "why is sending DRC-20 so painful, and can it be fixed?" | [docs/SST.md](docs/SST.md) |
@@ -41,7 +41,7 @@ Maintainer view, open for discussion.
 spec.md                  DRC-20 v1.1: the deployed v1 rules plus 1-3, 5, 6 byte ticks
 AGENTS.md                rules AI tools must not get wrong
 docs/V1.1.md             v1 vs v1.1, implications, decision log
-docs/GENESIS-VS-CUTOFF.md  why genesis and not a start block, with the case against
+docs/GENESIS-VS-CUTOFF.md  the argument for counting history (superseded by the 6,495,900 activation)
 docs/CHANGE-RULES.md     the bar any DRC-20 change must clear
 docs/ROADMAP.md          BRC-20 work, taken, adapted or left
 docs/FOR-THEDOGINALSEXPLORER.md   plain-language note for another indexer

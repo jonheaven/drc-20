@@ -1,5 +1,7 @@
 # Genesis or a start block: why v1.1 counts all of history
 
+> **Superseded on 12 Dec 2026.** thedoginalsexplorer.com activated the new lengths at block **6,495,900**, and v1.1 now follows that height so there is one ledger (spec §3.3, V1.1 D1). Operations below it are kept as a frozen **cursed** record (spec §3.4), which keeps the history this document argues for without putting it in the ledger. The argument below is kept as the record of the decision.
+
 **Decision (D1):** the new tick lengths (1–3, 5 and 6 bytes, charset `A–Z a–z 0–9 -`) are valid **from the first inscription**. There is no activation height, recent or future.
 
 This document makes the case in full, including the strongest case against it, so the decision can be checked on its merits. A rule is not right because an indexer shipped it, an AI suggested it or a maintainer wrote it down. It is right if it passes the tests in §2 better than the alternatives. Anyone proposing a start block should answer §4 and §5 first.
