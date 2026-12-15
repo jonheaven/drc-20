@@ -183,7 +183,7 @@ These are not bugs in the spec. They are what the deployed ledger does, and wall
 
 ## 10. Differences from BRC-20
 
-Same JSON, same three ops, same available/transferable model. Not the same ledger rules in every detail: Bitcoin-side rules (cursed and jubilee inscriptions, 5-byte self-mint, 6-byte pre-deploy, `OP_RETURN` burns) do not exist on Dogecoin. The programmable module is [DRC2.0](https://github.com/jonheaven/drc2.0), a companion spec: from block 6,510,000 a transfer inscription whose first move lands on `OP_RETURN "DRC20PROG"` is a deposit, and DRC2.0 withdrawals credit DRC-20 balances. An indexer that implements DRC-20 but not DRC2.0 diverges from that height. DRC-20 v1.1 shares BRC-20's 6-byte charset but applies it to 1–3 and 5 byte ticks too, from block 6,495,900, and keeps earlier operations as a cursed record (§3.4). See [docs/BRC-20.md](docs/BRC-20.md).
+Same JSON, same three ops, same available/transferable model. Not the same ledger rules in every detail: Bitcoin-side rules (cursed and jubilee inscriptions, 5-byte self-mint, 6-byte pre-deploy, `OP_RETURN` burns) do not exist on Dogecoin. The programmable module is [DRC2.0](https://github.com/jonheaven/drc2.0), a companion spec: from block 6,500,000 a transfer inscription whose first move lands on `OP_RETURN "DRC20PROG"` is a deposit, and DRC2.0 withdrawals credit DRC-20 balances. An indexer that implements DRC-20 but not DRC2.0 diverges from that height. DRC-20 v1.1 shares BRC-20's 6-byte charset but applies it to 1–3 and 5 byte ticks too, from block 6,495,900, and keeps earlier operations as a cursed record (§3.4). See [docs/BRC-20.md](docs/BRC-20.md).
 
 ## 11. Conformance
 
