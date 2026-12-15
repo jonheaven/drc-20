@@ -30,7 +30,8 @@ DRC-20 had only layers 1 and 4, and layer 4 was never written down. This reposit
 | Same-block order is block order | Same |
 | Cursed and vindicated inscriptions are not BRC-20 | **Not applicable.** Dogecoin has no cursed concept; the offset-0 rule plays the nearest role |
 | Jubilee height changes which inscriptions count | Not applicable |
-| `OP_RETURN` burn convention, self-mint tickers, programmable module | Not applicable |
+| `OP_RETURN` burn convention, self-mint tickers | Not applicable |
+| Programmable module (BRC2.0) | **DRC2.0**, a separate spec ([jonheaven/drc2.0](https://github.com/jonheaven/drc2.0)): transfers to `OP_RETURN "DRC20PROG"` are deposits from block 6,510,000 |
 | Taproot witness envelope (`OP_FALSE OP_IF … OP_ENDIF`) | P2SH reveal; the envelope is in the scriptSig |
 | 40-byte body floor | Specific to wonky-dogeord's parser |
 

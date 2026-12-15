@@ -16,7 +16,7 @@ Agreement first. A better send button does not help if two wallets show two bala
 | 6 | **Burns** | Transfer inscription sent to an `OP_RETURN` output burns | **Write down, do not invent.** v1 already credits a non-address output to `hash160(script)`, which no key can spend. Name it, add a vector, agree it with other indexers | Not started |
 | 7 | **Self-mint** | 5-byte, mints are children of the deploy | **Leave.** Needs a parent/child index that Doginals indexers share. Revisit when two indexers serve the same one | — |
 | 8 | **Pre-deploy snipe protection** | `predeploy` hash commitment, 3-block delay | **Leave for now.** One-minute blocks give a front-runner one block. A new op would be kind A for a namespace that already exists | — |
-| 9 | **Programmable module (BRC2.0)** | EVM execution on BRC-20 balances | **Leave.** No demand on Dogecoin that justifies a VM in an indexer. Smart-contract use belongs on a bridge or a sidechain, not in DRC-20 | — |
+| 9 | **Programmable module (BRC2.0)** | EVM execution on BRC-20 balances | **Adopted as a companion spec: [DRC2.0](https://github.com/jonheaven/drc2.0).** The BRC2.0 engine ported to Dogecoin, with deposits and withdrawals on the DRC-20 v1.1 ledger, Express one-transaction calls (`0xD4`) and Dogecoin precompiles. Kind A from block 6,510,000: deposits and withdrawals change DRC-20 balances there | RC ([drc2.0 spec](https://github.com/jonheaven/drc2.0/blob/main/spec.md)) |
 | 10 | **Cursed and jubilee rules** | Bitcoin inscription numbering history | **Not applicable.** Dogecoin has no cursed inscriptions; the offset-0 rule plays the nearest role | — |
 
 ## What "the Dogecoin way" means here
