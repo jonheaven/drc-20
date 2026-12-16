@@ -110,6 +110,20 @@ vout[…]  change, etc.
 
 **Prunable data.** `OP_RETURN` data is not in the UTXO set, so an indexer needs an archive node or the block files. That is already a requirement for dogex's Treats, Dunes and TAP lanes.
 
+**Binary layout (draft proposal, not adopted).** A JSON `p` string in an `OP_RETURN` is a text marker, and new `OP_RETURN` protocols use a one-byte binary protocol code instead. Because `send` is still a draft and nothing implements it, it can still move to a binary layout before any activation height. Proposed, for discussion with the indexer teams:
+
+```text
+OP_RETURN <one minimal push>   data = d7 01 <tick_len> <tick> <amount[16]>
+```
+
+- `d7`: protocol code `0xD7`, proposed for this op. `0xD6` is left for the state-commitments draft, which proposes it.
+- `01`: version `0x01`.
+- `tick_len`: 1 byte, 1 to 6. `tick`: the tick's UTF-8 bytes exactly as a §3 tick, so 4-byte ticks with any UTF-8 still fit.
+- `amount`: 16 bytes, unsigned little-endian, in the token's base units (scaled by `10^dec`, §4). Zero is invalid.
+- Data is 20 to 25 bytes. Nothing follows the push. The sender, recipient, one-per-transaction and validity rules above are unchanged.
+
+The JSON form above stays the current draft text until the marker is decided.
+
 The reference implements the ledger half (`applySend`, `parseSendData`) and its vectors. It deliberately does not parse transactions; resolving `from` and `to` from a real transaction is the indexer's job and should be tested against real mainnet blocks once a `H_send` is chosen.
 
 ## 6. Griefing: what the send op does and does not fix
