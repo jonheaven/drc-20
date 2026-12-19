@@ -160,7 +160,7 @@ Only the **first move** of a live transfer inscription counts. When the UTXO hol
 
 Sending a transfer inscription to yourself therefore **unlocks** it: overall is unchanged and transferable returns to what it was.
 
-If the first move cannot settle (the sender no longer has the locked amount, which cannot happen if the rules above hold), the receipt records the error and the inscription stays live.
+If the first move cannot settle (the sender no longer has the locked amount, which cannot happen if the rules above hold), the receipt records the error and nothing moves. The lock stays recorded, but only a move out of the reveal's own output counts as a first move, so it can never settle later: the amount stays transferable for good. (wonky-dogeord `src/drc20/context.rs`: a move whose spent outpoint is not in the reveal transaction is ignored.)
 
 ## 8. State and receipts
 

@@ -31,8 +31,19 @@ thedoginalsexplorer.com and doginals.store run their own indexer ([thedoginalsex
 | Non-string `lim` or `dec` | not an operation | treated as absent (defaults) | Yes |
 | First move of a transfer inscription to an output with no address (for example `OP_RETURN`) | settles to that output, keyed by `hash160(script)`, so the amount is burned | returns to the sender | Yes |
 | Amount grammar | no whitespace, `_` separators allowed, trailing `.` refused | whitespace trimmed, no `_`, trailing `.` allowed | Yes |
-| First move of a transfer inscription that cannot settle | stays live, receipt records the error | dropped | Rare |
+| First move of a transfer inscription that cannot settle | nothing moves; the lock stays recorded and the amount stays transferable for good | lock dropped, amount freed | Rare |
 | `p`, content type, 40-byte floor, offset-0 rule, `dec` ≤ 18, `max` ≤ 2⁶⁴−1, mint cut to fit, first valid deploy wins, case-insensitive ticks, length judged as inscribed, one key space, activation 6,495,900, first move settles, fee returns to sender | same | same | — |
+
+**Checked against the original.** Every row in the first column that predates v1.1 was checked against wonky-dogeord's source at commit `206003f` on 18 Dec 2026, so on those rows this spec is the original ledger and thedoginalsexplorer's rules are a change from it:
+
+- single-transaction bodies only: `drc20_updater.rs` `resolve_message` parses `Inscription::from_transactions(vec![tx])` and drops a partial body;
+- outputs with no address: `script_key.rs` keys any non-address script by its script hash, for a new inscription and for a first move alike; only a sat that goes to the fee is redirected to the sender (`process_transfer`);
+- non-string `lim` / `dec`: `deploy.rs` declares them `Option<String>`, so a number fails to deserialize and the inscription is not an operation (`null` is absent);
+- numbers: `num.rs` refuses a leading or trailing `.`, `e`, `+` and `-`, then calls `bigdecimal` 0.4.5, which allows `_` after the first digit, does not count `_` as a fraction digit, and does not trim whitespace;
+- a failed first move: `process_transfer` returns before removing the lock, and `context.rs` settles only a move out of the reveal's own output, so the lock never settles;
+- 4-byte ticks are any 4 UTF-8 bytes, `|` included (`tick.rs`).
+
+The v1.1 rows (the charset and the cursed record) are new rules, not the original; there the question is which rule is better, not which is faithful.
 
 On ticks the two agree on every token whose tick is in the v1.1 charset. They disagree on 4-byte ticks with `|`, and on new-length ticks outside the charset deployed from 6,495,900: on 18 Dec 2026 that was one token, `$USDT`, with nothing minted. (The lookalike ticks found on mainnet, `DоGI`, `DOGе`, `DｏGI` and others, were all inscribed before the activation height, so both rule sets keep them out of the live ledger.) The other rows predate the tick change and are the ones to settle first, because they can move existing 4-byte balances. Nobody has yet counted how many operations hit them; a replay of both rule sets over the same blocks, compared by digest (§3), would.
 
