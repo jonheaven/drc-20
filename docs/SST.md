@@ -66,14 +66,14 @@ So the Bitcoin idea splits into two on Dogecoin: **the inscription version needs
 The two-step ledger stays exactly as it is. The wallet makes it invisible.
 
 1. One approval signs three transactions from the same UTXO chain: **commit** (pays the P2SH lock), **reveal** (inscription goes to the sender), **send** (spends the reveal's inscription output to the recipient). Broadcast in order.
-2. Use the **committed lock** for the reveal (wow already supports it as `bindContent`). Without it, a relayer can change the `amt` of the transfer inscription before it confirms.
+2. Use the **committed lock** for the reveal (a lock script that checks the hash of the inscription data). Without it, a relayer can change the `amt` of the transfer inscription before it confirms.
 3. Pre-flight: refuse if *available* is below the amount, naming the stray inscriptions that lock it (P2), and offer **Unlock** (send them to yourself).
 4. If the reveal confirms and the send does not, the user holds a live transfer inscription. The wallet shows it as "send pending, retry" and rebroadcasts. Nothing is lost.
 5. Show a single balance with "locked in transfer inscriptions" as detail, not as a headline.
 
 What it does not do: stop an attacker locking your balance first, or cut the cost. It is still the largest UX win per line of code, and it can ship before any indexer decision.
 
-Today (December 2026): `wow` exposes the two steps as two screens (`DRC20TokenScreen` → `DRC20SendScreen`), and `doginals.lol` `send-drc20-modal.tsx` calls the wallet's `inscribeTransfer` and then `sendInscription` with two approvals. The wallet's `singleStepTransferDRC20Step1/2/3` methods are inherited from the UniSat code and call a backend this stack does not have. See [WALLETS.md](WALLETS.md).
+Today (December 2026) most Dogecoin wallets show the two steps as two screens, or call `inscribeTransfer` and then `sendInscription` with two approvals. Wallets forked from UniSat's code also carry `singleStepTransferDRC20Step1/2/3` methods, which call a Bitcoin-side backend that has no Dogecoin counterpart. See [WALLETS.md](WALLETS.md).
 
 ## 5. The send op (DRAFT wire format)
 
@@ -108,7 +108,7 @@ vout[…]  change, etc.
 
 **Cost.** One ordinary transaction plus about 55 bytes of data. No commit, no reveal, no stray UTXO.
 
-**Prunable data.** `OP_RETURN` data is not in the UTXO set, so an indexer needs an archive node or the block files. That is already a requirement for dogex's Treats, Dunes and TAP lanes.
+**Prunable data.** `OP_RETURN` data is not in the UTXO set, so an indexer needs an archive node or the block files. Every `OP_RETURN` protocol on Dogecoin already has that requirement.
 
 **Binary layout (draft proposal, not adopted).** A JSON `p` string in an `OP_RETURN` is a text marker, and new `OP_RETURN` protocols use a one-byte binary protocol code instead. Because `send` is still a draft and nothing implements it, it can still move to a binary layout before any activation height. Proposed, for discussion with the indexer teams:
 
@@ -150,13 +150,13 @@ Note on cost asymmetry: the attacker pays for a commit and a reveal; the victim 
 **What does not fail safe.** After a send, the sender's balance on a non-upgraded indexer is unchanged. A sender can pay A on an upgraded ledger and B on an old one with the same tokens. The loser is whoever trusts the non-upgraded indexer. Mitigations:
 
 1. **Capability and digest in the API.** Every indexer reports `ledger: "drc20/1+send"` and the digest at a height. A wallet or market refuses to credit DRC-20 deposits from an indexer that does not report support after `H_send`.
-2. **Published checkpoints.** The reference indexer publishes the digest every 10,000 blocks. Two indexers prove agreement by comparing one hash. dogex already computes this chained SHA-256 for its lanes.
-3. **Few indexers, one reference.** DRC-20 on Dogecoin has a handful of indexers: wonky-dogeord, dogex, and whatever runs behind the sources wallets query today (thedoginalsexplorer, Doggy Market, Spooky, Open Doginals). That is a smaller set than Bitcoin's exchanges, wallets and indexer teams, so coordination is closer to an email thread than a negotiation. The incentive to double-spend across ledgers is also smaller because balances are smaller. Neither point is a guarantee.
-4. **Wallets used to pick one indexer per ticker.** `wow` took MyDoge's DRC-20 balance and filled tickers it missed from Spooky and Open Doginals, never comparing them. MyDoge now answers empty for addresses that hold tokens. `wow` now reads the Doginals Explorer first, and before a send it asks every source and spends at most the lowest "available" figure, refusing with a message when they disagree. Other wallets should do the same; it is a prerequisite for any of this.
+2. **Published checkpoints.** The reference indexer publishes the digest every 10,000 blocks. Two indexers prove agreement by comparing one hash ([INDEXER-AGREEMENT.md §3](INDEXER-AGREEMENT.md#3-compare-ledgers-with-one-hash)).
+3. **Few indexers, one reference.** DRC-20 on Dogecoin has a handful of indexers: wonky-dogeord-based ones and whatever runs behind the sources wallets query today (thedoginalsexplorer, Doggy Market, Spooky, Open Doginals). That is a smaller set than Bitcoin's exchanges, wallets and indexer teams, so coordination is closer to an email thread than a negotiation. The incentive to double-spend across ledgers is also smaller because balances are smaller. Neither point is a guarantee.
+4. **Wallets pick one indexer per ticker.** A common pattern is to take one source's DRC-20 balance and fill tickers it missed from another, never comparing them. A wallet should instead ask every source before a send, spend at most the lowest "available" figure, and refuse with a message when they disagree. That is a prerequisite for any of this.
 
 **What the chain parameters do change.**
 
-- Blocks come every 60 s, so waiting for several confirmations costs minutes, not an hour. The ledger still needs reorg undo (dogex has it).
+- Blocks come every 60 s, so waiting for several confirmations costs minutes, not an hour. The ledger still needs reorg undo.
 - No SegWit means transaction ids are malleable before confirmation. Option A's chained children are exposed to it; the committed lock and `LOW_S` policy shrink the window. Option C is a single transaction and has no chain to break.
 - Cheap fees make spam cheap. Inscribe-spam is bounded by the commit/reveal cost; a send is bounded by one transaction fee. Neither is a ledger problem, both are an indexer-load problem.
 
@@ -167,17 +167,17 @@ Note on cost asymmetry: the attacker pays for a commit and a reveal; the victim 
 - **Atomic marketplace settlement.** A live transfer inscription is a UTXO that carries a balance; a seller lists it with a partial signature and the buyer completes it, so DOGE and tokens move together. `send` has no such property (`SIGHASH_ALL` binds the whole transaction), so **the legacy path must stay**, and `send` must not spend locked balance.
 - **Legacy transfers by anyone who never uses `send`**, unchanged.
 - **Mint and deploy**, unchanged. Only the transfer path gains a sibling.
-- **Anything recorded in `dogex` today** as DRC-20 ledger state at heights before `H_send`.
+- **Anything any indexer records today** as DRC-20 ledger state at heights before `H_send`.
 
 ## 9. Open questions
 
 1. Marker: `drc-20` + `op:"send"` is the recommendation (see §5). Alternatives: a new marker such as `d20` (no carve-out needed in the Treats spec, but it reads as a different ledger), or a binary prefix (shorter, not human-readable).
-2. Should the recipient be positional (as above) or an output index in the data? Positional matches the rest of the stack.
+2. Should the recipient be positional (as above) or an output index in the data? Positional matches other Dogecoin `OP_RETURN` protocols.
 3. Should multi-output batch sends exist? 80 bytes allows one. A binary encoding or a larger `-datacarriersize` would allow more; there is a community proposal (Dogecoin discussion #3829) to raise the relay limit, noted in the archived Universal DRC-20 limitations notes. Not needed for v1 of `send`.
 4. P2SH senders (multisig): excluded in v1 because the signature hash type is not cheaply checkable.
 5. Phase 2 lock rule: opt-in lock-out or authorised locks.
 6. The `H_send` and `H_lock` heights, the checkpoint interval, and who publishes the reference digest.
-7. Whether Treats (`p:"dt"`) already covers the "one-step" need, so that DRC-20 `send` is only worth doing to rescue existing balances. See [README.md](../README.md#should-drc-20-be-revived).
+7. Whether Treats (`p:"dt"`) already covers the "one-step" need, so that DRC-20 `send` is only worth doing to rescue existing balances. See [README.md](../README.md#what-this-repository-is-for).
 8. Dust floor: ÐogeTreats pairs only an output of at least 0.01 DOGE (Dogecoin Core charges an extra 0.01 DOGE of fee for an output under that anyway). A send should probably require the same.
 9. Sender resolution must come from the spent output's script (or a verified signature), never from data pushed in the scriptSig. A scriptSig can carry anyone's public key without their signature. Option C as written already requires a P2PKH spend with a `SIGHASH_ALL` signature; indexers must implement it that way.
 

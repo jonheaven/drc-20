@@ -8,6 +8,8 @@ DRC-20 was never specified. It was a port of Domo's BRC-20 experiment ([§12](#1
 
 If this document and wonky-dogeord disagree, that is a bug in this document. File an issue with a transaction.
 
+**Other written rule sets.** thedoginalsexplorer.com and doginals.store publish the rules of their own indexer at [thedoginalsexplorer/drc-20](https://github.com/thedoginalsexplorer/drc-20) ([SPEC.md](https://github.com/thedoginalsexplorer/drc-20/blob/main/SPEC.md), Rust indexer at [thedoginalsexplorer/indexers](https://github.com/thedoginalsexplorer/indexers)). The two documents agree on the activation height, the one key space, the decimal and supply limits, the partial last mint and transfer settlement. Where they differ, every row is listed in [docs/INDEXER-AGREEMENT.md §1b](docs/INDEXER-AGREEMENT.md#1b-thedoginalsexplorer).
+
 v1.1 changes no v1 balance below the activation height ([§3.3](#33-activation-height-6495900)). Proposals that would change behaviour live in [docs/SST.md](docs/SST.md) and are marked DRAFT. Every change to this document must clear [docs/CHANGE-RULES.md](docs/CHANGE-RULES.md).
 
 ---
@@ -28,7 +30,7 @@ Every address has, per token, an **overall** balance and a **transferable** bala
 
 An inscription is a DRC-20 operation if and only if all of these hold.
 
-1. **Envelope.** It is a *complete single-transaction* Doginals envelope in the `scriptSig` of **input 0** of its reveal transaction: `"ord" <npieces> <content-type> (<countdown> <chunk>)* [<tag> <value>]*`, parsed byte for byte as wonky-dogeord's parser does, including its `PUSHDATA2/4` length quirk. Multi-transaction (chained) bodies are never DRC-20 operations. Reference: dogex `src/indexer/updater/wonky_inscription.rs`.
+1. **Envelope.** It is a *complete single-transaction* Doginals envelope in the `scriptSig` of **input 0** of its reveal transaction: `"ord" <npieces> <content-type> (<countdown> <chunk>)* [<tag> <value>]*`, parsed byte for byte as wonky-dogeord's parser does, including its `PUSHDATA2/4` length quirk. Multi-transaction (chained) bodies are never DRC-20 operations (thedoginalsexplorer accepts them; [docs/INDEXER-AGREEMENT.md §1b](docs/INDEXER-AGREEMENT.md#1b-thedoginalsexplorer)).
 2. **Content type** starts with `text/plain` or `application/json` (case-sensitive prefix match; `TEXT/PLAIN` does not count).
 3. **Body** is valid UTF-8 and **at least 40 bytes** long. The floor is a wonky accident that became a rule; shorter bodies are not operations even if they are valid JSON.
 4. **JSON** parses as one value, is an object, and `"p"` is exactly the string `"drc-20"` (case-sensitive). JSON means what serde_json 1.x accepts with default settings, because that is what wonky-dogeord and the Rust indexers run. Where a general JSON parser is more lenient, the body is **not an operation** if, anywhere in it, including fields DRC-20 ignores:
@@ -63,7 +65,7 @@ A deploy, mint or transfer naming a 1–3, 5 or 6 byte tick in an inscription be
 
 In v1 the length rule was also an anti-spoofing rule. `DOGI` uses all four bytes, so any lookalike (`DоGI` with a Cyrillic `о`, `DOGI` plus a zero-width space, a fullwidth `ｏ`) is 5 or 6 bytes long and was never a token. Accepting any bytes at 5 and 6 would undo that for every 4-letter ticker. Mainnet already holds such deploys: among the 100 most-held ticks of each length on thedoginalsexplorer.com (12 Dec 2026), more than half use characters outside `A–Z a–z 0–9 -`, including `DоGI`, `DοGI`, `DOGе`, `PEPе`, `ELоN`, `DｏGI`, `DJT` with a zero-width space after the `D`, and `BTC` followed by a braille blank. The charset is BRC-20's 6-byte charset ([docs/BRC-20.md](docs/BRC-20.md#4-tick-namespaces)). Vectors `SC-008` to `SC-011`.
 
-**Open with thedoginalsexplorer (12 Dec 2026):** its spec allows any character except `|` at the new lengths. This repository asks it to adopt the charset **from 6,495,900**. At the time of writing every tick deployed at or above that height (`KABOSU`, `CHEEMS`, `BILLY`) passes the charset, so adopting it now changes no balance; after the first lookalike deploy it would.
+**Open with thedoginalsexplorer:** its spec allows any character except `|` at the new lengths. This repository asks it to adopt the charset **from 6,495,900**. On 18 Dec 2026 its API listed 40 tokens at the new lengths, all deployed at or above that height; 39 pass the charset. The one that does not, `$USDT` (5 bytes, block 6,500,285), had nothing minted, so adopting the charset then still moved no balance. Each lookalike that gets minted makes it harder.
 
 ### 3.2 One namespace across lengths
 
@@ -145,7 +147,7 @@ Note what is *not* checked: who paid for the inscription, and whether the holder
 
 ## 6. Same-block order
 
-Operations apply in the order the block lists its transactions. A mint that follows a deploy in the same block sees it; an inscribe-transfer sees mints earlier in the block. (An indexer that batches blocks must still let a later operation see an earlier one; the old dogex lane did not and lost every mint that followed a deploy inside one batch.)
+Operations apply in the order the block lists its transactions. A mint that follows a deploy in the same block sees it; an inscribe-transfer sees mints earlier in the block. (An indexer that batches blocks must still let a later operation see an earlier one. One that applies a batch against the state from before the batch loses every mint that follows a deploy inside it.)
 
 ## 7. Transfer inscription lifecycle
 
@@ -183,7 +185,7 @@ These are not bugs in the spec. They are what the deployed ledger does, and wall
 
 ## 10. Differences from BRC-20
 
-Same JSON, same three ops, same available/transferable model. Not the same ledger rules in every detail: Bitcoin-side rules (cursed and jubilee inscriptions, 5-byte self-mint, 6-byte pre-deploy, `OP_RETURN` burns) do not exist on Dogecoin. The programmable module is [DRC2.0](https://github.com/jonheaven/drc2.0), a companion spec: from block 6,500,000 a transfer inscription whose first move lands on `OP_RETURN "DRC20PROG"` is a deposit, and DRC2.0 withdrawals credit DRC-20 balances. An indexer that implements DRC-20 but not DRC2.0 diverges from that height. DRC-20 v1.1 shares BRC-20's 6-byte charset but applies it to 1–3 and 5 byte ticks too, from block 6,495,900, and keeps earlier operations as a cursed record (§3.4). See [docs/BRC-20.md](docs/BRC-20.md).
+Same JSON, same three ops, same available/transferable model. Not the same ledger rules in every detail: Bitcoin-side rules (cursed and jubilee inscriptions, 5-byte self-mint, 6-byte pre-deploy, `OP_RETURN` burns) do not exist on Dogecoin. A programmable module in the style of BRC2.0 is proposed separately as [DRC2.0](https://github.com/jonheaven/drc2.0). It is optional and not part of these rules: under this spec a transfer inscription whose first move lands on an `OP_RETURN` is settled like any other first move ([§7](#7-transfer-inscription-lifecycle)). An indexer that adopts DRC2.0 treats such moves as deposits from its activation height and so computes a different ledger from that height. DRC-20 v1.1 shares BRC-20's 6-byte charset but applies it to 1–3 and 5 byte ticks too, from block 6,495,900, and keeps earlier operations as a cursed record (§3.4). See [docs/BRC-20.md](docs/BRC-20.md).
 
 ## 11. Conformance
 
@@ -194,4 +196,7 @@ An indexer is DRC-20 v1.1 conformant when `vectors/conformance.json` passes (`np
 - Domo, *brc-20 experiment* (the original whitepaper): <https://domo-2.gitbook.io/brc-20-experiment>
 - Layer1 Foundation, BRC-20 documentation: <https://layer1.gitbook.io/layer1-foundation/protocols/brc-20/documentation>
 - wonky-dogeord, `src/drc20/*` and `src/index/updater/drc20_updater.rs` (CC0-1.0): <https://github.com/tylordius/wonky-dogeord>
-- dogex `src/indexer/updater/drc20_v1.rs`, `wonky_inscription.rs`, `docs/LANES.md` (Rust port of the above, with tests)
+- thedoginalsexplorer, DRC-20 specification (1–6 byte ticks, activation 6,495,900): <https://github.com/thedoginalsexplorer/drc-20>, indexer: <https://github.com/thedoginalsexplorer/indexers>
+- UniSat BRC-20 proposal bp04 (self issuance, 5-byte ticks): <https://github.com/unisat-wallet/brc20-proposals/blob/main/bp04-self-mint/proposal.md>
+- BestInSlot BRC-20 proposal 001 (6-byte ticks, charset, pre-deploy): <https://github.com/bestinslot-xyz/brc20-proposals/blob/main/001-6-byte-namespace/index.md>
+- BRC-20 protocol reference: <https://docs.brc20.build/protocol/brc20>

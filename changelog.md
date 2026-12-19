@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased: docs only, no rule changes
+
+- spec, README and INDEXER-AGREEMENT now point to thedoginalsexplorer's published spec and cite the BRC-20 proposals it cites (UniSat bp04, BestInSlot 001).
+- INDEXER-AGREEMENT §1b gains a missed difference: the first move of a transfer inscription to an output with no address (burned here, returned to the sender there).
+- Charset status refreshed: on 18 Dec 2026 one post-activation tick (`$USDT`, nothing minted) fails the v1.1 charset.
+- DRC2.0 described as an optional, separate proposal; DRC-20 rules do not depend on it.
+- Removed references to private implementations, and the draft announcement thread. The thedoginalsexplorer note is rewritten as a neutral alignment page.
+
 ## 0.3.0 (draft): activation height and cursed tokens
 
 - **Activation height 6,495,900** for 1–3, 5 and 6 byte ticks, the height thedoginalsexplorer.com went live with. Replaces "all of history" (0.2.0). New refusal `NotActivated`. 4-byte ticks count from the start, unchanged.
@@ -28,4 +36,4 @@
 - First written specification of DRC-20 v1: the rules of the deployed ledger (wonky-dogeord), including the 4-byte tick, the 40-byte body floor and the number grammar.
 - Reference ledger and 31 tests, including the balance-locking scenario (`SC-003`).
 - DRAFT proposal for single-step transfer on Dogecoin (`docs/SST.md`), with a reference of the ledger half and vectors.
-- Indexer-agreement analysis: the implementations in this stack already differ on tick length, number grammar and settlement.
+- Indexer-agreement analysis: existing implementations already differ on tick length, number grammar and settlement.

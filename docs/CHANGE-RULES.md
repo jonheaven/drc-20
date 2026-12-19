@@ -59,7 +59,7 @@ Reject on sight, or send back with the line that fails:
 | No SegWit, no Taproot, no Schnorr. Only ECDSA. P2PKH is the address with one derivable key. | Dogecoin Core |
 | `OP_RETURN` relay limit is 83 script bytes, 80 bytes of data. | `src/script/standard.h`, `MAX_OP_RETURN_RELAY = 83` |
 | One-minute blocks. Reorgs settle in minutes; deploy front-running has one block of mempool exposure. | consensus |
-| Doginals have no indexed parent/child relation that indexers agree on. | wonky-dogeord, dogex |
+| Doginals have no indexed parent/child relation that indexers agree on. | wonky-dogeord, thedoginalsexplorer |
 | The 40-byte body floor and the `PUSHDATA2/4` length quirk are part of the ledger. | [spec §2](../spec.md#2-recognising-an-operation) |
 
 ## 6. Worked example: 1–6 byte ticks

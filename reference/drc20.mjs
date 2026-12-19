@@ -9,9 +9,8 @@
 //   applySend(kv, ctx, send)                     -> Receipt   (DRAFT extension, docs/SST.md; off by default)
 //
 // The rules are the ones the deployed DRC-20 ledger follows (wonky-dogeord,
-// CC0-1.0, https://github.com/tylordius/wonky-dogeord, commit 206003f), as
-// ported to Rust in dogex `src/indexer/updater/drc20_v1.rs`. spec.md is the
-// prose; this file is the executable form. Where they disagree, fix one.
+// CC0-1.0, https://github.com/tylordius/wonky-dogeord, commit 206003f).
+// spec.md is the prose; this file is the executable form. Where they disagree, fix one.
 //
 // v1.1 (spec §3) adds the 1-3, 5 and 6 byte tick namespaces, ASCII charset only.
 // It writes no key that v1 writes, so a 4-byte ledger is unchanged by it.
@@ -91,7 +90,7 @@ export const MAX_JSON_DEPTH = 127;
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
 /**
- * JSON.parse accepts three things serde_json (wonky-dogeord, dogex, and most Rust
+ * JSON.parse accepts three things serde_json (wonky-dogeord and most Rust
  * indexers) rejects. Any of them, anywhere in the body, makes it not an operation:
  *   - a lone surrogate escape such as "\ud800", in a key or a value
  *   - a number that does not fit a finite f64 (1e400, a 400-digit integer)
@@ -190,7 +189,7 @@ export function tickKey(tick, ledger = LEDGER, height = Infinity) {
 // State
 // ---------------------------------------------------------------------------
 
-/** kv is a plain Map<string, any>. Keys match the dogex lane so state digests can be compared. */
+/** kv is a plain Map<string, any>. Keys follow docs/INDEXER-AGREEMENT.md §3 so state digests can be compared. */
 export const keys = {
   token: (tk) => `t|${tk}`,
   balance: (script, tk) => `b|${script}|${tk}`,
@@ -506,7 +505,7 @@ export function applySend(kv, ctx, { from, to, tick, amt, id }) {
 }
 
 // ---------------------------------------------------------------------------
-// Digest (same construction as the dogex side-lane engine)
+// Digest (docs/INDEXER-AGREEMENT.md §3)
 // ---------------------------------------------------------------------------
 
 /** Consensus key prefixes folded into the digest; receipts and counters are not. */

@@ -10,7 +10,7 @@ Show **overall** as the balance. Put "locked in transfer inscriptions" and "avai
 
 One approval, three chained transactions: commit, reveal (to self), send. Rules:
 
-- Use the **committed lock** for the reveal (`bindContent` in `wow`). The classic lock leaves the `amt` of the transfer inscription editable by anyone who relays it.
+- Use the **committed lock** for the reveal (a lock script that checks the hash of the inscription data). The classic lock leaves the `amt` of the transfer inscription editable by anyone who relays it.
 - Build the three transactions from a single UTXO chain and broadcast them in order. The ancestor limit is 25; this uses three.
 - If the reveal confirms and the send does not, the user holds a live transfer inscription. Surface it as a pending send, rebroadcast, and never present it as a new asset.
 - Quote the total cost before the approval, as `quoteDRC20Transfer` already does for the reveal.
@@ -21,7 +21,7 @@ Before building a send, read the sender's available balance **and** the transfer
 
 ## 4. Distrust a single source
 
-DRC-20 balances should come from at least two independent indexers, compared per tick. On a mismatch, show the lower of the two as spendable and tell the user. `wow` today takes the first source that answers and only fills tickers it missed, so a wrong or stale source is invisible. See [INDEXER-AGREEMENT.md](INDEXER-AGREEMENT.md#1-the-implementations-already-disagree).
+DRC-20 balances should come from at least two independent indexers, compared per tick. On a mismatch, show the lower of the two as spendable and tell the user. A wallet that takes the first source that answers and only fills tickers it missed makes a wrong or stale source invisible. See [INDEXER-AGREEMENT.md](INDEXER-AGREEMENT.md#1-the-implementations-already-disagree).
 
 ## 5. Validate like the ledger, not like a form
 

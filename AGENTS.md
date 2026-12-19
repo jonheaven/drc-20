@@ -25,7 +25,7 @@ You are working on, or building against, the DRC-20 specification. Balances comp
 From [docs/V1.1.md §4](docs/V1.1.md#4-decisions), where the rejected options and the data are:
 
 - **D1:** the new lengths activate at block **6,495,900**, the height thedoginalsexplorer went live with. This replaced counting all of history ([docs/GENESIS-VS-CUTOFF.md](docs/GENESIS-VS-CUTOFF.md) keeps that argument). Do not move the height: every indexer must use the same one.
-- **D2:** `A–Z a–z 0–9 -` for every length except 4, from 6,495,900. Asked of thedoginalsexplorer; free to adopt while every post-activation tick is ASCII.
+- **D2:** `A–Z a–z 0–9 -` for every length except 4, from 6,495,900. Asked of thedoginalsexplorer, which accepts any character but `|`. On 18 Dec 2026 one post-activation tick failed it (`$USDT`, nothing minted), so adopting it still moved no balance.
 - **D3:** 4-byte ticks are unchanged: any characters, `|` included. `||||` was always a valid tick and still is.
 - **D4:** one key space across lengths, unpadded lowercase bytes (as thedoginalsexplorer).
 - **D5:** no holder-count or activity threshold for grandfathering.

@@ -1,12 +1,12 @@
 # Proposal: one-step `send` for DRC-20
 
-**For:** indexer and marketplace operators (Doggy Market, The Doginals Explorer, Dogesoft, dogex, anyone else who serves DRC-20 balances).
+**For:** indexer and marketplace operators (Doggy Market, The Doginals Explorer, Dogesoft, anyone else who serves DRC-20 balances).
 **Ask:** apply one new operation, `send`, from an agreed block height. Nothing else changes.
 **Status:** proposal. No height is set. No one has agreed to anything yet.
 
 ## 1. The problem, in one paragraph
 
-Sending a DRC-20 token today takes two on-chain steps: inscribe a `transfer`, then move that inscription. Wallets can hide it behind one confirmation (the Wow wallet build does), but it is still two transactions that can half-finish, and the inscription step lets a stranger lock your balance by inscribing a transfer *to* you. DRC-20 holders are the original token holders on Dogecoin. They should be able to send what they own in one ordinary payment.
+Sending a DRC-20 token today takes two on-chain steps: inscribe a `transfer`, then move that inscription. Wallets can hide it behind one confirmation, but it is still two transactions that can half-finish, and the inscription step lets a stranger lock your balance by inscribing a transfer *to* you. DRC-20 holders are the original token holders on Dogecoin. They should be able to send what they own in one ordinary payment.
 
 ## 2. The change
 
@@ -40,7 +40,7 @@ A new, separate code path next to inscription handling:
 4. Apply it in block order with mints and transfers: sender −`amt` (available balance only), recipient +`amt`. Reject a self-send, an unknown tick, a zero or malformed amount, or an amount above the sender's available balance.
 5. Record it like any other event so wallets and explorers can show it.
 
-For wonky-dogeord-based indexers: every DRC-20 event is derived from inscription movements today (`drc20_updater.rs`), so `send` is a new path rather than a change to an existing one. I read the source and have not written or tested the patch. The same logic exists, working and tested, in dogex for ÐogeTreats.
+For wonky-dogeord-based indexers: every DRC-20 event is derived from inscription movements today (`drc20_updater.rs`), so `send` is a new path rather than a change to an existing one. I read the source and have not written or tested the patch. The same sender and recipient rules are used by [ÐogeTreats](https://github.com/jonheaven/treats), an `OP_RETURN` token protocol on Dogecoin.
 
 ## 5. Why a marketplace should care
 
@@ -53,7 +53,7 @@ So the safe position for a marketplace is to adopt, or at least to **compare bal
 1. **Compare first.** Before any height is chosen, indexers publish a state digest for the top tokens at one block and compare. If they disagree today, that has to be fixed first, so the new rule does not freeze an existing disagreement. ([INDEXER-AGREEMENT.md](INDEXER-AGREEMENT.md))
 2. **Agree the rule and the height.** The rule is §2. The height is announced at least **30 days** ahead (about 43,200 one-minute blocks). The height is a decision for the operators, not for this repository.
 3. **Publish a digest** at the block before and the block after activation, so anyone can see the indexers still agree.
-4. **Wallets compare sources** before sending (the Wow wallet build does) and refuse when indexers disagree.
+4. **Wallets compare sources** before sending and refuse when indexers disagree.
 5. **Rollback is trivial:** the rule is additive, so an indexer that finds a problem can stop applying `send` without touching any balance that existed before it.
 
 ## 7. What we are asking
